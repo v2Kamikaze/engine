@@ -1,5 +1,5 @@
-use crate::components::*;
-use crate::cycle::Cycle;
+use crate::ecs::components::*;
+use crate::ecs::cycle::Cycle;
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
 
@@ -25,13 +25,15 @@ impl CylinderSpec {
         self
     }
 
-    pub fn spawn(&self, world: &mut World, origin: Vector2, pin: Entity, cycle: Cycle) -> Entity {
+    /// `cycle_offset_deg`: 0 ou uma volta inteira, definido pela regra de ignição (`firing/`).
+    pub fn spawn(&self, world: &mut World, origin: Vector2, pin: Entity, cycle: Cycle, cycle_offset_deg: f64) -> Entity {
         let z = world.get::<&CrankPin>(pin).map(|p| p.z).unwrap_or(0.0) + self.z_offset;
         world.spawn((
             Frame::new(origin, self.angle_deg),
             Cylinder {
                 pin,
                 cycle,
+                cycle_offset: cycle_offset_deg.to_radians() as f32,
                 bore: self.bore,
                 deck_h: self.deck_h,
                 // sem pistão, a câmara fica como um pequeno volume junto ao cabeçote

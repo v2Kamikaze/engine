@@ -1,7 +1,7 @@
 //! Sistemas de cinemática: atualizam o estado das peças a cada frame, em ordem.
 //! Cada um lê só o que o anterior já calculou.
 
-use crate::components::*;
+use crate::ecs::components::*;
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
 use std::f64::consts::{PI, TAU};
@@ -89,15 +89,15 @@ fn pistons(world: &mut World) {
 
 /// Fase do ciclo de cada cilindro, a partir do seu moente.
 fn cycle(world: &mut World) {
-    let cyls: Vec<(Entity, Entity, f64, f64)> = world
+    let cyls: Vec<(Entity, Entity, f64, f64, f64)> = world
         .query::<(Entity, &Cylinder, &Frame)>()
         .iter()
-        .map(|(e, c, f)| (e, c.pin, f.axis_angle(), c.cycle.period()))
+        .map(|(e, c, f)| (e, c.pin, f.axis_angle(), c.cycle.period(), c.cycle_offset as f64))
         .collect();
-    for (e, pin, axis, period) in cyls {
+    for (e, pin, axis, period, offset) in cyls {
         let Ok(pin_angle) = world.get::<&CrankPin>(pin).map(|p| p.angle) else { continue };
         if let Ok(mut c) = world.get::<&mut Cylinder>(e) {
-            c.phase = (pin_angle - axis).rem_euclid(period) as f32;
+            c.phase = (pin_angle - axis + offset).rem_euclid(period) as f32;
         }
     }
 }

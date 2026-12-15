@@ -1,4 +1,4 @@
-use crate::components::*;
+use crate::ecs::components::*;
 use hecs::{Entity, World};
 
 /// Pistão com biela. O pistão é posicionado pelo mecanismo biela-manivela.

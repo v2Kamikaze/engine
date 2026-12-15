@@ -25,6 +25,13 @@ impl Cycle {
         }
     }
 
+    /// Fase do ciclo, em graus, em que o cilindro dispara (começo do tempo de expansão).
+    pub fn fire_phase_deg(self) -> f64 {
+        match self {
+            Cycle::FourStroke => 360.0,
+        }
+    }
+
     /// Voltas do comando de válvulas por volta do virabrequim.
     pub fn cam_ratio(self) -> f64 {
         match self {

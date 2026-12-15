@@ -1,8 +1,8 @@
 //! Sistemas de desenho: leem componentes e desenham. Não alteram o mundo.
 
-use crate::components::*;
-use crate::cycle::Stroke;
-use crate::systems::kinematics::bump;
+use crate::ecs::components::*;
+use crate::ecs::cycle::Stroke;
+use crate::ecs::systems::kinematics::bump;
 use hecs::{Entity, World};
 use raylib::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -187,8 +187,8 @@ fn pistons(world: &World, d: &mut RaylibDrawHandle) {
 }
 
 fn cam_lobes(world: &World, d: &mut RaylibDrawHandle) {
-    for lobe in world.query::<&CamLobe>().iter() {
-        let Ok(f) = world.get::<&Frame>(lobe.cylinder) else { continue };
+    for (lobe_e, lobe) in world.query::<(Entity, &CamLobe)>().iter() {
+        let f = lobe.frame;
         let kind_col = world
             .query::<&Valve>()
             .iter()
@@ -215,6 +215,17 @@ fn cam_lobes(world: &World, d: &mut RaylibDrawHandle) {
             tri(d, center, pt(i), pt(i + 1), kind_col);
         }
         d.draw_circle_v(center, 3.5, BG);
+        // balancim: liga o fundo da came ao topo da haste da válvula
+        let mut valves_q = world.query::<&Valve>();
+        let valve = valves_q.iter().find(|v| lobe.linked && v.lobe == lobe_e);
+        if let Some(v) = valve
+            && let Some((cf, _, deck)) = cyl_frame(world, v.cylinder)
+        {
+            let stem_top = cf.p(v.x, deck - v.lift + 6.0 + v.stem_len);
+            let follower = f.p(lobe.x, lobe.center_h - lobe.base);
+            d.draw_line_ex(follower, stem_top, 3.0 + 2.0 * PX, OUTLINE);
+            d.draw_line_ex(follower, stem_top, 3.0, GREY);
+        }
     }
 }
 

@@ -1,9 +1,9 @@
 //! Converte as entidades do mundo numa malha 3D. Só lê; não altera o mundo.
 
 use super::mesh::{Caps, Dot, Facing, Mesh};
-use crate::components::*;
-use crate::render::{DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON};
-use crate::systems::kinematics::bump;
+use crate::ecs::components::*;
+use crate::view::flat::{DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON};
+use crate::ecs::systems::kinematics::bump;
 use hecs::{Entity, World};
 use raylib::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -118,11 +118,12 @@ pub fn build(world: &World) -> Mesh {
         if !heads.contains(&lobe.cylinder) {
             continue;
         }
+        let cy = Cyl { f: lobe.frame, bore: cy.bore, deck: cy.deck, z: lobe.z };
         let kind = kinds.get(&(lobe.cylinder, lobe.x.to_bits())).copied().unwrap_or(ValveKind::Intake);
         let b = banks.entry(lobe.camshaft).or_insert(Bank {
             f: cy.f,
             deck: cy.deck,
-            half_w: cy.bore / 2.0 + 12.0,
+            half_w: lobe.cover_half_w,
             zmin: cy.z,
             zmax: cy.z,
             center_h: lobe.center_h,
@@ -132,6 +133,7 @@ pub fn build(world: &World) -> Mesh {
         });
         b.zmin = b.zmin.min(cy.z);
         b.zmax = b.zmax.max(cy.z);
+        b.half_w = b.half_w.max(lobe.cover_half_w);
         if kind == ValveKind::Intake { b.intake_x = lobe.x } else { b.exhaust_x = lobe.x }
         let s = shafts.entry((lobe.camshaft, lobe.x.to_bits())).or_insert(Shaft {
             f: cy.f,
@@ -181,11 +183,12 @@ pub fn build(world: &World) -> Mesh {
         m.cylinder(p3(c, z0 - 8.0), p3(c, z0), 14.0, GREY, Facing::Front, Caps::Both);
         m.cylinder(p3(c, z0 - 11.0), p3(c, z0 - 8.0), 11.0, col, Facing::Front, Caps::Both);
     }
-    for lobe in world.query::<&CamLobe>().iter() {
+    for (lobe_e, lobe) in world.query::<(Entity, &CamLobe)>().iter() {
         let Some(cy) = cyl_of(world, lobe.cylinder) else { continue };
         if !heads.contains(&lobe.cylinder) {
             continue;
         }
+        let cy = Cyl { f: lobe.frame, bore: cy.bore, deck: cy.deck, z: lobe.z };
         let col = match kinds.get(&(lobe.cylinder, lobe.x.to_bits())) {
             Some(ValveKind::Intake) => INTAKE,
             Some(ValveKind::Exhaust) => EXHAUST,
@@ -201,6 +204,16 @@ pub fn build(world: &World) -> Mesh {
             })
             .collect();
         m.prism(&outline, cy.z - 7.0, cy.z + 7.0, col);
+        // balancim: do fundo da came ao topo da haste da válvula (cabeçote compartilhado)
+        let mut valves_q = world.query::<&Valve>();
+        let valve = valves_q.iter().find(|v| lobe.linked && v.lobe == lobe_e);
+        if let Some(v) = valve
+            && let Some(vc) = cyl_of(world, v.cylinder)
+        {
+            let stem_top = vc.f.p(v.x, vc.deck - v.lift + 6.0 + v.stem_len);
+            let follower = lobe.frame.p(lobe.x, lobe.center_h - lobe.base);
+            m.cylinder(p3(follower, lobe.z), p3(stem_top, lobe.z), 2.2, GREY, Facing::Front, Caps::Both);
+        }
     }
     for v in world.query::<&Valve>().iter() {
         let Some(cy) = cyl_of(world, v.cylinder) else { continue };

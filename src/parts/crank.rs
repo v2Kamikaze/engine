@@ -1,4 +1,4 @@
-use crate::components::*;
+use crate::ecs::components::*;
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
 
@@ -11,8 +11,8 @@ pub struct CrankcaseSpec {
 /// Virabrequim: um eixo e um ou mais moentes (um por manivela).
 pub struct CrankSpec {
     pub throw_radius: f32,
-    /// Fase de cada moente em graus. Um moente por entrada.
-    pub pin_phases_deg: Vec<f64>,
+    /// Quantos moentes. As fases vêm da regra de ignição (`firing/`).
+    pub pin_count: usize,
     /// `Some` desenha um contrapeso; `None` deixa o eixo invisível.
     pub disc_radius: Option<f32>,
     /// Distância entre moentes consecutivos ao longo do eixo (vista isométrica).
@@ -22,10 +22,10 @@ pub struct CrankSpec {
 
 pub struct Crank {
     pub shaft: Entity,
-    pub pins: Vec<Entity>,
 }
 
 impl CrankSpec {
+    /// Cria só o eixo. Os moentes são criados com `spawn_pin`, já com as fases da regra de ignição.
     pub fn spawn(&self, world: &mut World, pos: Vector2, rpm: f32) -> Crank {
         let shaft = world.spawn((Rotor { angle: 0.0 }, Spin { rpm }, Position(pos)));
         if let Some(radius) = self.disc_radius {
@@ -34,22 +34,19 @@ impl CrankSpec {
         if let Some(case) = &self.case {
             world.spawn((Crankcase { shaft, radius: case.radius, wall: case.wall },));
         }
-        let n = self.pin_phases_deg.len();
-        let pins = self
-            .pin_phases_deg
-            .iter()
-            .enumerate()
-            .map(|(i, deg)| {
-                world.spawn((CrankPin {
-                    shaft,
-                    radius: self.throw_radius,
-                    phase: deg.to_radians(),
-                    z: (i as f32 - (n as f32 - 1.0) / 2.0) * self.pin_spacing,
-                    pos: Vector2::zero(),
-                    angle: 0.0,
-                },))
-            })
-            .collect();
-        Crank { shaft, pins }
+        Crank { shaft }
+    }
+
+    /// Moente na manivela `throw` (posição ao longo do eixo), com a fase dada.
+    pub fn spawn_pin(&self, world: &mut World, crank: &Crank, throw: usize, phase_deg: f64) -> Entity {
+        let z = (throw as f32 - (self.pin_count as f32 - 1.0) / 2.0) * self.pin_spacing;
+        world.spawn((CrankPin {
+            shaft: crank.shaft,
+            radius: self.throw_radius,
+            phase: phase_deg.to_radians(),
+            z,
+            pos: Vector2::zero(),
+            angle: 0.0,
+        },))
     }
 }

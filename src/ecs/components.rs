@@ -3,7 +3,7 @@
 //! Peças se referem umas às outras por `Entity` (ex.: um `Piston` aponta para seu `Cylinder`),
 //! então qualquer combinação de peças pode ser montada sem mudar os sistemas.
 
-use crate::cycle::Cycle;
+use crate::ecs::cycle::Cycle;
 use hecs::Entity;
 use raylib::prelude::Vector2;
 
@@ -95,6 +95,9 @@ pub struct Cylinder {
     pub piston_h: f32,
     /// Posição do cilindro ao longo do eixo do virabrequim (vista isométrica).
     pub z: f32,
+    /// Em qual volta do ciclo o cilindro está em relação à geometria (0 ou uma volta inteira, em rad).
+    /// É o que faz dois cilindros que sobem e descem juntos dispararem em momentos diferentes.
+    pub cycle_offset: f32,
     /// Fase do ciclo em rad: 0..`cycle.period()`, 0 = PMS no início da admissão (calculada).
     pub phase: f32,
 }
@@ -127,6 +130,15 @@ pub struct Head {
 pub struct CamLobe {
     pub camshaft: Entity,
     pub cylinder: Entity,
+    /// Referencial em que a came está montada: o do próprio cilindro (cabeçote individual) ou o
+    /// da bancada (cabeçote compartilhado por várias colunas).
+    pub frame: Frame,
+    /// Posição ao longo do eixo do virabrequim (a do cilindro que a came aciona).
+    pub z: f32,
+    /// Meia-largura do cabeçote que cobre esta came, na direção lateral.
+    pub cover_half_w: f32,
+    /// A came não fica sobre a haste da válvula: um balancim liga as duas.
+    pub linked: bool,
     pub x: f32,
     pub center_h: f32,
     pub base: f32,
