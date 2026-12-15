@@ -1,0 +1,90 @@
+//! Regra de ignição.
+//!
+//! Num 4 tempos o ciclo dura 720° de virabrequim. Quando o motor dispara de forma uniforme, os
+//! disparos ficam `720° / N` um do outro e **um cilindro dispara por vez**.
+//!
+//! A geometria só deixa duas coisas livres: a fase de cada moente e, por cilindro, em qual das
+//! duas voltas do ciclo ele está (o deslocamento de ciclo, 0° ou 360°). Dois cilindros que
+//! sobem e descem juntos (como o 1 e o 4 de um em linha 4) disparam assim com 360° de diferença.
+//!
+//! ## Quem decide o quê
+//!
+//! * [`solver`] é genérico: não conhece "em linha", "V" ou "W". Só recebe eixos, moentes e uma regra.
+//! * Cada **contexto** (`layouts/inline.rs`, `v.rs`, `vr.rs`, `w.rs`) declara a sua [`FiringRule`]:
+//!   se aceita moente dividido, até quantos graus, se prefere arranjo simétrico. Assim a regra de
+//!   ignição fica junto da geometria a que pertence, e um contexto novo não mexe nos outros.
+//! * O resultado é um [`FiringPlan`], consumido por `assembly::spawn` (fases dos moentes e
+//!   deslocamentos de ciclo) e mostrado na interface (`summary`).
+
+pub mod solver;
+
+pub use solver::plan;
+
+/// Política de ignição de um contexto (em linha, V, VR, W...).
+#[derive(Clone, Copy, Debug)]
+pub struct FiringRule {
+    /// Aceita **moente dividido**: cilindros do mesmo moente com uma pequena diferença de ângulo
+    /// para uniformizar os disparos. Só faz sentido onde há moentes compartilhados (V, W).
+    pub allow_split: bool,
+    /// Maior diferença de ângulo, em graus, aceita entre cilindros que dividem um moente.
+    pub max_split_deg: f64,
+    /// Entre as soluções uniformes, escolhe a de manivelas simétricas (ex.: no em linha 4, o 1 e
+    /// o 4 na mesma manivela) em vez da primeira encontrada.
+    pub prefer_symmetric: bool,
+    /// Limite de combinações de fases examinadas na busca por aproximação (controla o tempo
+    /// de abertura do programa nos motores grandes).
+    pub search_limit: usize,
+}
+
+impl FiringRule {
+    /// Cada cilindro tem o seu moente: nada a dividir.
+    pub const OWN_PINS: Self = Self { allow_split: false, max_split_deg: 0.0, prefer_symmetric: true, search_limit: 2000 };
+    /// Cilindros de bancadas diferentes dividem moentes: pode dividir o moente até 30°.
+    pub const SHARED_PINS: Self = Self { allow_split: true, max_split_deg: 30.0, prefer_symmetric: true, search_limit: 2000 };
+}
+
+/// Resultado da regra: o que o montador precisa para que o motor dispare na ordem calculada.
+pub struct FiringPlan {
+    /// Fase do moente de cada cilindro, em graus. Difere da manivela quando o moente é dividido.
+    pub cylinder_phases_deg: Vec<f64>,
+    /// Algum moente foi dividido para uniformizar a ignição.
+    pub split: bool,
+    /// Deslocamento de ciclo de cada cilindro, em graus (múltiplo de 360).
+    pub cycle_offsets_deg: Vec<f64>,
+    /// Ângulo do virabrequim (0..período) em que cada cilindro dispara. Usado nos testes.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fire_deg: Vec<f64>,
+    /// Cilindros (índice) na ordem de ignição, começando pelo primeiro.
+    pub order: Vec<usize>,
+    /// Intervalo, em graus, entre cada disparo e o seguinte (na ordem de ignição).
+    pub intervals_deg: Vec<f64>,
+    /// Todos os intervalos iguais a `período / N`.
+    pub even: bool,
+}
+
+impl FiringPlan {
+    /// Texto curto para a interface.
+    pub fn summary(&self) -> String {
+        let order = self.order.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join("-");
+        let split = if self.split { "  |  moente dividido" } else { "" };
+        if self.even {
+            format!("ignicao {}  |  {} graus entre disparos{}", order, self.intervals_deg.first().map_or(0.0, |v| v.round()), split)
+        } else {
+            let mut uniq: Vec<i32> = self.intervals_deg.iter().map(|v| v.round() as i32).collect();
+            uniq.sort_unstable();
+            uniq.dedup();
+            let list = uniq.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("/");
+            format!("ignicao {}  |  irregular: {} graus{}", order, list, split)
+        }
+    }
+}
+
+/// Confere que nenhum par de cilindros dispara no mesmo ângulo do virabrequim.
+#[cfg(test)]
+pub fn assert_one_at_a_time(plan: &FiringPlan) {
+    let mut f = plan.fire_deg.clone();
+    f.sort_by(|a, b| a.total_cmp(b));
+    for w in f.windows(2) {
+        assert!(w[1] - w[0] > 1e-6, "dois cilindros disparam juntos: {:?}", plan.fire_deg);
+    }
+}
