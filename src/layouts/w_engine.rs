@@ -1,6 +1,6 @@
-//! Contexto **W**: dois blocos [VR](super::vr) formando um V de 72° sobre um mesmo virabrequim
+//! Contexto **W**: dois blocos [VR](super::vr_engine) formando um V de 72° sobre um mesmo virabrequim
 //! (W8 = 2 × VR4, W12 = 2 × VR6, como nos motores do grupo Volkswagen, segundo as fontes
-//! consultadas). O W só existe a partir do VR: a geometria de cada bloco vem de [`vr::block`],
+//! consultadas). O W só existe a partir do VR: a geometria de cada bloco vem de [`vr_engine::block`],
 //! inclusive o cabeçote compartilhado, que por isso é diferente do cabeçote do em linha e do V.
 //!
 //! Regra de ignição ([`FiringRule::SHARED_PINS`]): o cilindro `k` de cada bloco divide o moente
@@ -9,7 +9,7 @@
 //! como os W reais resolvem isso no virabrequim.
 
 use super::context::{Context, InvalidCount, Limits};
-use super::vr;
+use super::vr_engine;
 use crate::assembly::EngineSpec;
 use crate::ecs::cycle::Cycle;
 use crate::firing::FiringRule;
@@ -32,21 +32,21 @@ pub fn spec(n: usize) -> Result<EngineSpec, InvalidCount> {
     let cylinders_per_vr = n / 2;
     let mut cylinders = Vec::new();
     for (bank, sign) in [-1.0f32, 1.0].into_iter().enumerate() {
-        cylinders.extend(vr::block(sign * BLOCK_ANGLE / 2.0, bank, cylinders_per_vr));
+        cylinders.extend(vr_engine::block(sign * BLOCK_ANGLE / 2.0, bank, cylinders_per_vr));
     }
     Ok(EngineSpec {
         name: name(n),
         cycle: Cycle::FourStroke,
-        crank: standard::crank(cylinders_per_vr, true, vr::PIN_SPACING),
+        crank: standard::crank(cylinders_per_vr, true, vr_engine::PIN_SPACING),
         cylinders,
         firing: FiringRule::SHARED_PINS,
     })
 }
 
 /// Contexto W, para o catálogo.
-pub struct W;
+pub struct WEngine;
 
-impl Context for W {
+impl Context for WEngine {
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
     }

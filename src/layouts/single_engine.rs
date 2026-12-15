@@ -38,9 +38,9 @@ pub fn head_only() -> EngineSpec {
 }
 
 /// Monocilíndrico completo: não configurável.
-pub struct Single;
+pub struct SingleEngine;
 
-impl Context for Single {
+impl Context for SingleEngine {
     fn limits(&self) -> Option<Limits> {
         None
     }
@@ -53,9 +53,9 @@ impl Context for Single {
 }
 
 /// Só o cabeçote: não configurável.
-pub struct HeadOnly;
+pub struct HeadOnlyEngine;
 
-impl Context for HeadOnly {
+impl Context for HeadOnlyEngine {
     fn limits(&self) -> Option<Limits> {
         None
     }

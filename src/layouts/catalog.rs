@@ -2,7 +2,7 @@
 //! encaminha para o [`Context`] certo.
 
 use super::context::{Context, InvalidCount, Limits};
-use super::{line, single, v, vr, w};
+use super::{line_engine, single_engine, v_engine, vr_engine, w_engine};
 use crate::assembly::EngineSpec;
 
 /// Qual contexto de motor.
@@ -20,12 +20,12 @@ impl Kind {
     /// O contexto correspondente. Contexto novo = uma variante em [`Kind`] e uma linha aqui.
     fn context(self) -> &'static dyn Context {
         match self {
-            Kind::Single => &single::Single,
-            Kind::HeadOnly => &single::HeadOnly,
-            Kind::Line => &line::Line,
-            Kind::V => &v::V,
-            Kind::Vr => &vr::Vr,
-            Kind::W => &w::W,
+            Kind::Single => &single_engine::SingleEngine,
+            Kind::HeadOnly => &single_engine::HeadOnlyEngine,
+            Kind::Line => &line_engine::LineEngine,
+            Kind::V => &v_engine::VEngine,
+            Kind::Vr => &vr_engine::VrEngine,
+            Kind::W => &w_engine::WEngine,
         }
     }
 }

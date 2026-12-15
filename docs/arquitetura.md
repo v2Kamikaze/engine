@@ -23,11 +23,11 @@ src/
                      regra de ignição e testes
     context.rs         trait Context, Limits, InvalidCount (o que todo contexto compartilha)
     catalog.rs         Layout = contexto + nº de cilindros; teclas 1..8; testes de todo o catálogo
-    single.rs          monocilíndrico e "só cabeçote"
-    line.rs            em linha
-    v.rs               V
-    vr.rs              VR (bloco estreito, duas colunas a 15°, cabeçote compartilhado)
-    w.rs               W = dois blocos VR (reaproveita vr::block)
+    single_engine.rs   monocilíndrico e "só cabeçote"
+    line_engine.rs     em linha
+    v_engine.rs        V
+    vr_engine.rs       VR (bloco estreito, duas colunas a 15°, cabeçote compartilhado)
+    w_engine.rs        W = dois blocos VR (reaproveita vr_engine::block)
   view/              só desenha, sem regra de motor
     flat.rs            vista 2D pixel art, paleta e escala
     iso/               vista isométrica: mesh.rs (malha), scene.rs (monta), mod.rs (câmera)
@@ -94,17 +94,17 @@ do bloco (`CamLobe::frame`), não no do cilindro. Fontes divergem em detalhes do
 
 ## O que fica onde
 
-* **No contexto** (`layouts/<contexto>.rs`): tudo o que só ele sabe, ou seja, nome, `LIMITS`,
+* **No contexto** (`layouts/<contexto>_engine.rs`): tudo o que só ele sabe, ou seja, nome, `LIMITS`,
   ângulos e deslocamentos, `FiringRule` e os testes da sua regra. O V tem o deslocamento entre
   bancadas, o VR as colunas a 15° e o cabeçote compartilhado, o W o ângulo entre blocos.
 * **Compartilhado** (`parts/standard.rs`, `CylinderAssembly::standard`, `layouts/context.rs`):
   curso, biela, diâmetro, virabrequim e cilindro padrão, o cilindro completo com bloco, pistão e
   cabeçote, e a interface `Context`. Nenhum contexto define isso por conta própria.
-* **Entre contextos**: só o W usa algo de outro (`vr::block`), porque o W é feito de blocos VR.
+* **Entre contextos**: só o W usa algo de outro (`vr_engine::block`), porque o W é feito de blocos VR.
 
 ## Como acrescentar
 
-* **Nova arquitetura** (ex.: radial): crie `layouts/radial.rs` com uma `struct` que implementa
+* **Nova arquitetura** (ex.: radial): crie `layouts/radial_engine.rs` com uma `struct` que implementa
   `Context` (nome, limites, `spec`) e a `FiringRule` dela; declare em `layouts/mod.rs` e acrescente
   uma variante em `catalog::Kind` e uma linha em `Kind::context`. Nenhum outro contexto muda.
 * **Nova peça** (ex.: cabeçote OHV): variante em `parts/head.rs::HeadKind`. Se for virar padrão,

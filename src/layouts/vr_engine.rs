@@ -57,9 +57,9 @@ pub fn spec(cylinders: usize) -> Result<EngineSpec, InvalidCount> {
 }
 
 /// Contexto VR, para o catálogo.
-pub struct Vr;
+pub struct VrEngine;
 
-impl Context for Vr {
+impl Context for VrEngine {
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
     }

@@ -55,9 +55,9 @@ pub fn with_angle(name: String, pin_count: usize, v_angle_deg: f32) -> EngineSpe
 }
 
 /// Contexto V, para o catálogo.
-pub struct V;
+pub struct VEngine;
 
-impl Context for V {
+impl Context for VEngine {
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
     }

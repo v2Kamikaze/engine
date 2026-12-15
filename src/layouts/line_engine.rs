@@ -31,9 +31,9 @@ pub fn spec(n: usize) -> Result<EngineSpec, InvalidCount> {
 }
 
 /// Contexto em linha, para o catálogo.
-pub struct Line;
+pub struct LineEngine;
 
-impl Context for Line {
+impl Context for LineEngine {
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
     }
