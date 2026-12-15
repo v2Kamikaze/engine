@@ -10,11 +10,11 @@
 //!
 //! [`block`] é reaproveitado pelo contexto W, que é composto de dois blocos VR.
 
-use super::{complete, crank, cylinder, InvalidCount, Limits};
+use super::context::{Context, InvalidCount, Limits};
 use crate::assembly::{CylinderAssembly, EngineSpec};
 use crate::ecs::cycle::Cycle;
 use crate::firing::FiringRule;
-use crate::parts::head::HeadSpec;
+use crate::parts::{head::HeadSpec, standard};
 
 /// Ângulo entre as duas colunas de um bloco VR.
 pub const COLUMN_ANGLE: f32 = 15.0;
@@ -29,7 +29,7 @@ pub fn block(center_deg: f32, bank: usize, cylinders: usize) -> Vec<CylinderAsse
     (0..cylinders)
         .map(|k| {
             let offset = if k % 2 == 0 { -COLUMN_ANGLE / 2.0 } else { COLUMN_ANGLE / 2.0 };
-            let mut asm = complete(k, bank, cylinder(center_deg + offset));
+            let mut asm = CylinderAssembly::standard(k, bank, standard::cylinder(center_deg + offset));
             asm.head = Some(HeadSpec::shared_vr(center_deg));
             asm
         })
@@ -50,10 +50,25 @@ pub fn spec(cylinders: usize) -> Result<EngineSpec, InvalidCount> {
     Ok(EngineSpec {
         name: name(cylinders),
         cycle: Cycle::FourStroke,
-        crank: crank(cylinders, true, PIN_SPACING),
+        crank: standard::crank(cylinders, true, PIN_SPACING),
         cylinders: block(0.0, 0, cylinders),
         firing: FiringRule::OWN_PINS,
     })
+}
+
+/// Contexto VR, para o catálogo.
+pub struct Vr;
+
+impl Context for Vr {
+    fn limits(&self) -> Option<Limits> {
+        Some(LIMITS)
+    }
+    fn name(&self, n: usize) -> String {
+        name(n)
+    }
+    fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
+        spec(n)
+    }
 }
 
 #[cfg(test)]

@@ -5,10 +5,11 @@
 //! que no em linha 4 faz o 1 e o 4 compartilharem a posição da manivela (disparam com 360° de
 //! diferença) e dá a ordem 1-3-4-2.
 
-use super::{complete, crank, cylinder, InvalidCount, Limits, PIN_SPACING};
-use crate::assembly::EngineSpec;
+use super::context::{Context, InvalidCount, Limits};
+use crate::assembly::{CylinderAssembly, EngineSpec};
 use crate::ecs::cycle::Cycle;
 use crate::firing::FiringRule;
+use crate::parts::standard;
 
 /// De 1 a 8 cilindros, de um em um (limite do modelo).
 pub const LIMITS: Limits = Limits { min: 1, max: 8, step: 1 };
@@ -23,10 +24,25 @@ pub fn spec(n: usize) -> Result<EngineSpec, InvalidCount> {
     Ok(EngineSpec {
         name: name(n),
         cycle: Cycle::FourStroke,
-        crank: crank(n, true, PIN_SPACING),
-        cylinders: (0..n).map(|k| complete(k, 0, cylinder(0.0))).collect(),
+        crank: standard::crank(n, true, standard::PIN_SPACING),
+        cylinders: (0..n).map(|k| CylinderAssembly::standard(k, 0, standard::cylinder(0.0))).collect(),
         firing: FiringRule::OWN_PINS,
     })
+}
+
+/// Contexto em linha, para o catálogo.
+pub struct Line;
+
+impl Context for Line {
+    fn limits(&self) -> Option<Limits> {
+        Some(LIMITS)
+    }
+    fn name(&self, n: usize) -> String {
+        name(n)
+    }
+    fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
+        spec(n)
+    }
 }
 
 #[cfg(test)]
@@ -35,7 +51,7 @@ mod tests {
     use crate::firing::assert_one_at_a_time;
 
     #[test]
-    fn inline4_fires_evenly_and_1_4_are_360_apart() {
+    fn line4_fires_evenly_and_1_4_are_360_apart() {
         let plan = spec(4).unwrap().firing_plan();
         assert!(plan.even, "{:?}", plan.intervals_deg);
         assert_one_at_a_time(&plan);
@@ -45,7 +61,7 @@ mod tests {
     }
 
     #[test]
-    fn inline6_is_even() {
+    fn line6_is_even() {
         let plan = spec(6).unwrap().firing_plan();
         assert!(plan.even);
         assert_one_at_a_time(&plan);

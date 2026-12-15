@@ -15,17 +15,19 @@ src/
     cycle.rs           ciclo (4 tempos por enquanto): período, fase, instante da ignição
     systems/           kinematics (giro, biela, fase, comandos, válvulas) e particles (gás)
   parts/             peças genéricas: block, crank, cylinder, head, piston (Spec + spawn)
+    standard.rs        medidas e peças padrão compartilhadas por todos os contextos
   firing/            regra de ignição
     mod.rs             FiringRule (política de um contexto) e FiringPlan (resultado)
     solver.rs          solucionador genérico: eixos + moentes + regra -> plano
-  layouts/           contextos de motor (geometria, limites de cilindros e regra de ignição juntas)
+  layouts/           contextos de motor: cada um leva nome, limites de cilindros, geometria,
+                     regra de ignição e testes
+    context.rs         trait Context, Limits, InvalidCount (o que todo contexto compartilha)
+    catalog.rs         Layout = contexto + nº de cilindros; teclas 1..8; testes de todo o catálogo
     single.rs          monocilíndrico e "só cabeçote"
-    inline.rs          em linha
+    line.rs            em linha
     v.rs               V
     vr.rs              VR (bloco estreito, duas colunas a 15°, cabeçote compartilhado)
-    w.rs               W = dois blocos VR (usa vr::block)
-    mod.rs             medidas comuns, `Layout` (catálogo, teclas 1..8, contagem de cilindros) e testes
-                       de todo o catálogo e de toda contagem válida
+    w.rs               W = dois blocos VR (reaproveita vr::block)
   view/              só desenha, sem regra de motor
     flat.rs            vista 2D pixel art, paleta e escala
     iso/               vista isométrica: mesh.rs (malha), scene.rs (monta), mod.rs (câmera)
@@ -33,7 +35,7 @@ src/
 
 ## Fluxo
 
-1. Um `Layout` (contexto + número de cilindros) chama o contexto, que devolve um `EngineSpec`: ciclo, virabrequim, lista de cilindros
+1. Um `Layout` (contexto + número de cilindros) encaminha ao `Context` certo, que devolve um `EngineSpec`: ciclo, virabrequim, lista de cilindros
    (`CylinderAssembly`) e a `FiringRule` do contexto.
 2. `EngineSpec::firing_plan()` chama `firing::plan` com os eixos dos cilindros, os moentes e a regra.
    Resultado: fase de cada moente, deslocamento de ciclo (0° ou 360°) de cada cilindro, ordem de
@@ -66,7 +68,7 @@ os motores reais resolvem o virabrequim.
 
 ## Número de cilindros
 
-Cada contexto declara os seus `LIMITS` (mínimo, máximo, passo) e valida em `spec(n)`; um número
+Cada contexto implementa `Context`: declara os seus `LIMITS` (mínimo, máximo, passo) e valida em `spec(n)`; um número
 fora da regra devolve `InvalidCount` com a mensagem da regra. Na janela, **esquerda/direita**
 mudam o número de cilindros do motor selecionado, andando só por contagens válidas.
 
@@ -90,12 +92,23 @@ Os resultados de cada contagem aparecem com `cargo test -- --nocapture`.
 duas colunas e outro ao escape, por balancins (`CamLobe::linked`). As cames ficam no referencial
 do bloco (`CamLobe::frame`), não no do cilindro. Fontes divergem em detalhes dos comandos do VR.
 
+## O que fica onde
+
+* **No contexto** (`layouts/<contexto>.rs`): tudo o que só ele sabe, ou seja, nome, `LIMITS`,
+  ângulos e deslocamentos, `FiringRule` e os testes da sua regra. O V tem o deslocamento entre
+  bancadas, o VR as colunas a 15° e o cabeçote compartilhado, o W o ângulo entre blocos.
+* **Compartilhado** (`parts/standard.rs`, `CylinderAssembly::standard`, `layouts/context.rs`):
+  curso, biela, diâmetro, virabrequim e cilindro padrão, o cilindro completo com bloco, pistão e
+  cabeçote, e a interface `Context`. Nenhum contexto define isso por conta própria.
+* **Entre contextos**: só o W usa algo de outro (`vr::block`), porque o W é feito de blocos VR.
+
 ## Como acrescentar
 
-* **Nova arquitetura** (ex.: radial): crie `layouts/radial.rs` com a geometria e a `FiringRule`,
-  declare em `layouts/mod.rs` e inclua em `catalog()`. Se precisar de regra nova, acrescente uma
-  constante em `FiringRule` ou um campo, sem tocar nos outros contextos.
-* **Nova peça** (ex.: cabeçote OHV): variante em `parts/head.rs::HeadKind`.
+* **Nova arquitetura** (ex.: radial): crie `layouts/radial.rs` com uma `struct` que implementa
+  `Context` (nome, limites, `spec`) e a `FiringRule` dela; declare em `layouts/mod.rs` e acrescente
+  uma variante em `catalog::Kind` e uma linha em `Kind::context`. Nenhum outro contexto muda.
+* **Nova peça** (ex.: cabeçote OHV): variante em `parts/head.rs::HeadKind`. Se for virar padrão,
+  entra em `parts/standard.rs`.
 * **Novo ciclo** (2 tempos): variante em `ecs/cycle.rs::Cycle`; o compilador aponta o que tratar.
 
 ## Verificação

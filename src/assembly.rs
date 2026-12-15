@@ -11,6 +11,7 @@ use crate::parts::{
     cylinder::CylinderSpec,
     head::{spawn_camshaft, HeadSpec},
     piston::PistonSpec,
+    standard,
 };
 use hecs::{Entity, World};
 use std::collections::HashMap;
@@ -25,6 +26,21 @@ pub struct CylinderAssembly {
     pub block: Option<BlockSpec>,
     pub piston: Option<PistonSpec>,
     pub head: Option<HeadSpec>,
+}
+
+impl CylinderAssembly {
+    /// Cilindro completo com as peças padrão: bloco, pistão e cabeçote individual de 2 válvulas.
+    /// Quem precisar de outro cabeçote troca `head` depois (ex.: o VR usa um compartilhado).
+    pub fn standard(pin: usize, bank: usize, cylinder: CylinderSpec) -> Self {
+        Self {
+            pin,
+            bank,
+            cylinder,
+            block: Some(BlockSpec::default()),
+            piston: Some(PistonSpec { rod_length: standard::ROD }),
+            head: Some(HeadSpec::direct_2v()),
+        }
+    }
 }
 
 pub struct EngineSpec {

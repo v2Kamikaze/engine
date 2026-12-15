@@ -8,10 +8,12 @@
 //! os moentes em até 30° entre os dois cilindros. É uma escolha de modelagem: não foi verificado
 //! como os W reais resolvem isso no virabrequim.
 
-use super::{crank, vr, InvalidCount, Limits};
+use super::context::{Context, InvalidCount, Limits};
+use super::vr;
 use crate::assembly::EngineSpec;
 use crate::ecs::cycle::Cycle;
 use crate::firing::FiringRule;
+use crate::parts::standard;
 
 /// Ângulo do V entre os dois blocos VR.
 const BLOCK_ANGLE: f32 = 72.0;
@@ -35,10 +37,25 @@ pub fn spec(n: usize) -> Result<EngineSpec, InvalidCount> {
     Ok(EngineSpec {
         name: name(n),
         cycle: Cycle::FourStroke,
-        crank: crank(cylinders_per_vr, true, vr::PIN_SPACING),
+        crank: standard::crank(cylinders_per_vr, true, vr::PIN_SPACING),
         cylinders,
         firing: FiringRule::SHARED_PINS,
     })
+}
+
+/// Contexto W, para o catálogo.
+pub struct W;
+
+impl Context for W {
+    fn limits(&self) -> Option<Limits> {
+        Some(LIMITS)
+    }
+    fn name(&self, n: usize) -> String {
+        name(n)
+    }
+    fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
+        spec(n)
+    }
 }
 
 #[cfg(test)]

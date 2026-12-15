@@ -9,10 +9,11 @@
 //! mas só até 30°: um V2 a 90° com um moente só **não** consegue ser uniforme e dispara
 //! irregular de propósito (270°/450°), como existem motores reais. Nunca dispara dois juntos.
 
-use super::{complete, crank, cylinder, InvalidCount, Limits, PIN_SPACING};
-use crate::assembly::EngineSpec;
+use super::context::{Context, InvalidCount, Limits};
+use crate::assembly::{CylinderAssembly, EngineSpec};
 use crate::ecs::cycle::Cycle;
 use crate::firing::FiringRule;
+use crate::parts::standard;
 
 /// Deslocamento entre bancadas que dividem o mesmo moente: aproximadamente a largura de uma
 /// biela, para as duas caberem lado a lado no moente.
@@ -41,15 +42,30 @@ pub fn with_angle(name: String, pin_count: usize, v_angle_deg: f32) -> EngineSpe
     for pin in 0..pin_count {
         for (bank, angle) in [-half, half].into_iter().enumerate() {
             let z = (bank as f32 - 0.5) * BANK_STAGGER;
-            cylinders.push(complete(pin, bank, cylinder(angle).with_z_offset(z)));
+            cylinders.push(CylinderAssembly::standard(pin, bank, standard::cylinder(angle).with_z_offset(z)));
         }
     }
     EngineSpec {
         name,
         cycle: Cycle::FourStroke,
-        crank: crank(pin_count, true, PIN_SPACING),
+        crank: standard::crank(pin_count, true, standard::PIN_SPACING),
         cylinders,
         firing: FiringRule::SHARED_PINS,
+    }
+}
+
+/// Contexto V, para o catálogo.
+pub struct V;
+
+impl Context for V {
+    fn limits(&self) -> Option<Limits> {
+        Some(LIMITS)
+    }
+    fn name(&self, n: usize) -> String {
+        name(n)
+    }
+    fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
+        spec(n)
     }
 }
 
