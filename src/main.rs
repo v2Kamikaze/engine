@@ -1,11 +1,12 @@
-mod components;
-mod cycle;
-mod engine;
-mod iso;
+//! Simulador de motores: ECS (`hecs`) + `raylib`. Veja `docs/arquitetura.md` para o mapa das
+//! pastas. Teclas: `1`..`8` escolhem o motor, `V` troca a vista, `espaco` pausa, setas mudam o RPM.
+
+mod assembly;
+mod ecs;
+mod firing;
+mod layouts;
 mod parts;
-mod presets;
-mod render;
-mod systems;
+mod view;
 
 use hecs::World;
 use raylib::prelude::*;
@@ -22,32 +23,34 @@ fn main() {
     rl.set_target_fps(60);
 
     // A cena é desenhada numa textura pequena e ampliada sem suavização: efeito pixel art.
-    let (low_w, low_h) = ((WIN_W / render::PIXEL) as u32, (WIN_H / render::PIXEL) as u32);
+    let (low_w, low_h) = ((WIN_W / view::flat::PIXEL) as u32, (WIN_H / view::flat::PIXEL) as u32);
     let mut scene = rl.load_render_texture(&thread, low_w, low_h).expect("falha ao criar a textura da cena");
     scene.set_texture_filter(&thread, TextureFilter::TEXTURE_FILTER_POINT);
-    let camera = render::camera(low_w, low_h);
+    let camera = view::flat::camera(low_w, low_h);
     // vista isométrica: coordenadas da janela, ampliadas só pelo pixel
-    let iso_camera = Camera2D { offset: Vector2::zero(), target: Vector2::zero(), rotation: 0.0, zoom: 1.0 / render::PIXEL as f32 };
-    let mut iso = iso::Iso::default();
+    let iso_camera = Camera2D { offset: Vector2::zero(), target: Vector2::zero(), rotation: 0.0, zoom: 1.0 / view::flat::PIXEL as f32 };
+    let mut iso = view::iso::Iso::default();
     let mut isometric = std::env::args().nth(2).as_deref() != Some("2d");
 
     let center = Vector2::new(500.0, 620.0);
     let mut world = World::new();
-    let engines = presets::all();
+    let engines = layouts::catalog();
+    let plans: Vec<firing::FiringPlan> = engines.iter().map(|e| e.firing_plan()).collect();
+    let firing_text: Vec<String> = plans.iter().map(|p| p.summary()).collect();
     let mut preset: usize = std::env::args()
         .nth(1)
         .and_then(|a| a.parse::<usize>().ok())
         .map_or(0, |n| n.clamp(1, engines.len()) - 1);
     let mut rpm: f32 = 40.0;
     let mut paused = false;
-    let mut rng = systems::particles::Rng::new(0x9E37_79B9);
-    engine::spawn(&mut world, &engines[preset], center, rpm);
+    let mut rng = ecs::systems::particles::Rng::new(0x9E37_79B9);
+    assembly::spawn(&mut world, &engines[preset], &plans[preset], center, rpm);
 
     while !rl.window_should_close() {
         let dt = rl.get_frame_time();
 
         // entrada
-        let keys = [KeyboardKey::KEY_ONE, KeyboardKey::KEY_TWO, KeyboardKey::KEY_THREE, KeyboardKey::KEY_FOUR, KeyboardKey::KEY_FIVE, KeyboardKey::KEY_SIX, KeyboardKey::KEY_SEVEN];
+        let keys = [KeyboardKey::KEY_ONE, KeyboardKey::KEY_TWO, KeyboardKey::KEY_THREE, KeyboardKey::KEY_FOUR, KeyboardKey::KEY_FIVE, KeyboardKey::KEY_SIX, KeyboardKey::KEY_SEVEN, KeyboardKey::KEY_EIGHT];
         if rl.is_key_pressed(KeyboardKey::KEY_V) {
             isometric = !isometric;
         }
@@ -69,7 +72,7 @@ fn main() {
                 preset = i;
                 iso.reset();
                 world.clear();
-                engine::spawn(&mut world, &engines[preset], center, rpm);
+                assembly::spawn(&mut world, &engines[preset], &plans[preset], center, rpm);
             }
         }
         if rl.is_key_pressed(KeyboardKey::KEY_SPACE) {
@@ -77,7 +80,7 @@ fn main() {
         }
         let mut changed = false;
         if rl.is_key_down(KeyboardKey::KEY_UP) {
-            rpm = (rpm + 60.0 * dt).min(render::MAX_RPM);
+            rpm = (rpm + 60.0 * dt).min(view::flat::MAX_RPM);
             changed = true;
         }
         if rl.is_key_down(KeyboardKey::KEY_DOWN) {
@@ -85,42 +88,42 @@ fn main() {
             changed = true;
         }
         if changed {
-            for s in world.query_mut::<&mut components::Spin>() {
+            for s in world.query_mut::<&mut ecs::components::Spin>() {
                 s.rpm = rpm;
             }
         }
 
         // simulação
         let sim_dt = if paused { 0.0 } else { dt };
-        systems::kinematics::step(&mut world, sim_dt);
+        ecs::systems::kinematics::step(&mut world, sim_dt);
         let dcrank = sim_dt * rpm / 60.0 * std::f32::consts::TAU;
-        systems::particles::step(&mut world, sim_dt, dcrank, &mut rng);
+        ecs::systems::particles::step(&mut world, sim_dt, dcrank, &mut rng);
 
         // desenho
         let mut d = rl.begin_drawing(&thread);
-        d.clear_background(render::BG);
+        d.clear_background(view::flat::BG);
         {
             let mut tm = d.begin_texture_mode(&thread, &mut scene);
-            tm.clear_background(render::BG);
+            tm.clear_background(view::flat::BG);
             if isometric {
                 let mut cam = tm.begin_mode2D(iso_camera);
-                iso.draw(&world, &mut cam, WIN_W as f32, WIN_H as f32, render::PIXEL as f32);
-                render::rpm_gauge(&world, &mut cam, Vector2::new(900.0, 650.0), 52.0, render::PIXEL as f32);
+                iso.draw(&world, &mut cam, WIN_W as f32, WIN_H as f32, view::flat::PIXEL as f32);
+                view::flat::rpm_gauge(&world, &mut cam, Vector2::new(900.0, 650.0), 52.0, view::flat::PIXEL as f32);
             } else {
                 let mut cam = tm.begin_mode2D(camera);
-                render::draw(&world, &mut cam, low_w, low_h);
+                view::flat::draw(&world, &mut cam, low_w, low_h);
             }
         }
         d.draw_texture_pro(
             &scene,
             Rectangle::new(0.0, 0.0, low_w as f32, -(low_h as f32)), // textura de render vem invertida em Y
-            Rectangle::new(0.0, 0.0, (low_w as i32 * render::PIXEL) as f32, (low_h as i32 * render::PIXEL) as f32),
+            Rectangle::new(0.0, 0.0, (low_w as i32 * view::flat::PIXEL) as f32, (low_h as i32 * view::flat::PIXEL) as f32),
             Vector2::zero(),
             0.0,
             Color::WHITE,
         );
 
-        hud(&mut d, &engines, preset, rpm, paused);
+        hud(&mut d, &engines, &firing_text[preset], preset, rpm, paused);
     }
 }
 
@@ -136,14 +139,15 @@ fn framed(d: &mut RaylibDrawHandle, x: i32, y: i32, w: i32, h: i32) {
     d.draw_rectangle_lines_ex(Rectangle::new(x as f32, y as f32, w as f32, h as f32), 3.0, Color::new(230, 235, 235, 255));
 }
 
-fn hud(d: &mut RaylibDrawHandle, engines: &[engine::EngineSpec], preset: usize, rpm: f32, paused: bool) {
+fn hud(d: &mut RaylibDrawHandle, engines: &[assembly::EngineSpec], firing: &str, preset: usize, rpm: f32, paused: bool) {
     // título
     let spec = &engines[preset];
-    let (bw, bh) = (460, 86);
+    let (bw, bh) = (500, 108);
     let bx = WIN_W / 2 - bw / 2;
     framed(d, bx, 18, bw, bh);
     centered(d, "COMO FUNCIONA", WIN_W / 2, 28, 20, Color::WHITE);
     centered(d, &spec.name.to_uppercase(), WIN_W / 2, 52, 34, Color::new(250, 200, 70, 255));
+    centered(d, firing, WIN_W / 2, 90, 12, Color::LIGHTGRAY);
 
     // menu de motores
     framed(d, 16, 16, 236, 28 + 24 * engines.len() as i32 + 74);
