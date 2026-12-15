@@ -11,7 +11,7 @@ use crate::parts::head::HeadSpec;
 /// Monocilíndrico aspirado, 4 tempos.
 pub fn single() -> EngineSpec {
     EngineSpec {
-        name: "monocilindrico",
+        name: "monocilindrico".into(),
         cycle: Cycle::FourStroke,
         crank: crank(1, true, PIN_SPACING),
         cylinders: vec![complete(0, 0, cylinder(0.0))],
@@ -22,7 +22,7 @@ pub fn single() -> EngineSpec {
 /// Só o cabeçote, movido por um virabrequim invisível (para estudar as válvulas).
 pub fn head_only() -> EngineSpec {
     EngineSpec {
-        name: "so cabecote",
+        name: "so cabecote".into(),
         cycle: Cycle::FourStroke,
         crank: crank(1, false, PIN_SPACING),
         cylinders: vec![CylinderAssembly {

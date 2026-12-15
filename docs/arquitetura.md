@@ -18,13 +18,14 @@ src/
   firing/            regra de ignição
     mod.rs             FiringRule (política de um contexto) e FiringPlan (resultado)
     solver.rs          solucionador genérico: eixos + moentes + regra -> plano
-  layouts/           contextos de motor (geometria + regra de ignição juntas)
+  layouts/           contextos de motor (geometria, limites de cilindros e regra de ignição juntas)
     single.rs          monocilíndrico e "só cabeçote"
     inline.rs          em linha
     v.rs               V
     vr.rs              VR (bloco estreito, duas colunas a 15°, cabeçote compartilhado)
     w.rs               W = dois blocos VR (usa vr::block)
-    mod.rs             medidas comuns, catálogo (teclas 1..8) e testes de todo o catálogo
+    mod.rs             medidas comuns, `Layout` (catálogo, teclas 1..8, contagem de cilindros) e testes
+                       de todo o catálogo e de toda contagem válida
   view/              só desenha, sem regra de motor
     flat.rs            vista 2D pixel art, paleta e escala
     iso/               vista isométrica: mesh.rs (malha), scene.rs (monta), mod.rs (câmera)
@@ -32,7 +33,7 @@ src/
 
 ## Fluxo
 
-1. Um contexto (`layouts::*`) devolve um `EngineSpec`: ciclo, virabrequim, lista de cilindros
+1. Um `Layout` (contexto + número de cilindros) chama o contexto, que devolve um `EngineSpec`: ciclo, virabrequim, lista de cilindros
    (`CylinderAssembly`) e a `FiringRule` do contexto.
 2. `EngineSpec::firing_plan()` chama `firing::plan` com os eixos dos cilindros, os moentes e a regra.
    Resultado: fase de cada moente, deslocamento de ciclo (0° ou 360°) de cada cilindro, ordem de
@@ -54,20 +55,33 @@ define até onde ele pode ir:
 | monocilíndrico, em linha, VR | `OWN_PINS` | moente por cilindro: sempre uniforme |
 | V, W | `SHARED_PINS` | moente compartilhado; aceita dividir até 30° |
 
-Resultados atuais (calculados, ver `cargo test -- --nocapture`):
+### Moente dividido
 
-| Motor | Ordem | Intervalo |
+Quando os cilindros que dividem um moente não conseguem disparar nos instantes uniformes, o
+solucionador atribui a cada cilindro um instante e a fase que ele exige; o moente fica "dividido"
+(diferença de ângulo entre os cilindros dele, mostrada na tela como `moente dividido ate N graus`).
+A regra do contexto limita isso a 30°. Se nem assim fecha (V2 a 90°, V4 de 2 moentes), o motor
+fica **irregular**, como existem motores reais. É escolha de modelagem: não foi verificado como
+os motores reais resolvem o virabrequim.
+
+## Número de cilindros
+
+Cada contexto declara os seus `LIMITS` (mínimo, máximo, passo) e valida em `spec(n)`; um número
+fora da regra devolve `InvalidCount` com a mensagem da regra. Na janela, **esquerda/direita**
+mudam o número de cilindros do motor selecionado, andando só por contagens válidas.
+
+| Contexto | Contagens | Regra |
 |---|---|---|
-| monocilíndrico | 1 | 720° |
-| V2 90° | 1-2 | irregular (270°/450°) |
-| em linha 4 | 1-3-4-2 | 180° |
-| V4 90°, 2 moentes | 1-2-3-4 | irregular (90°/270°) |
-| VR6 | 1-5-4-6-2-3 | 120° |
-| W8 | 1-5-4-8-2-6-3-7 | 90°, moente dividido |
-| W12 | 1-2-8-9-10-11-12-7-3-4-5-6 | 60°, moente dividido |
+| em linha | 1 a 8 | um moente por cilindro |
+| V | 2 a 12, pares | cada moente recebe um cilindro de cada bancada |
+| VR | 2 a 8 | um bloco, duas colunas alternadas |
+| W | 4 a 16, pares | dois blocos VR iguais (n/2 cada) |
 
-⚠️ Não conferido: se as ordens calculadas coincidem com as dos motores reais, e como os W reais
-resolvem o moente. O "moente dividido" é uma escolha de modelagem.
+⚠️ Os limites são do **modelo**. Das fontes consultadas só aparecem W8, W12 e W16 (dois VR4, VR6,
+VR8) e o VR6; as outras contagens são extrapolação e não foi verificado se existem em produção.
+A ordem de ignição calculada também não foi comparada com a de motores reais.
+
+Os resultados de cada contagem aparecem com `cargo test -- --nocapture`.
 
 ## Cabeçotes
 

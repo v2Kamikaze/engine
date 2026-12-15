@@ -1,5 +1,6 @@
 //! Simulador de motores: ECS (`hecs`) + `raylib`. Veja `docs/arquitetura.md` para o mapa das
-//! pastas. Teclas: `1`..`8` escolhem o motor, `V` troca a vista, `espaco` pausa, setas mudam o RPM.
+//! pastas. Teclas: `1`..`8` escolhem o motor, esquerda/direita mudam o número de cilindros, `V` troca a vista,
+//! `espaco` pausa, cima/baixo mudam o RPM.
 
 mod assembly;
 mod ecs;
@@ -9,6 +10,8 @@ mod parts;
 mod view;
 
 use hecs::World;
+use std::collections::HashMap;
+use std::rc::Rc;
 use raylib::prelude::*;
 
 const WIN_W: i32 = 1000;
@@ -34,17 +37,19 @@ fn main() {
 
     let center = Vector2::new(500.0, 620.0);
     let mut world = World::new();
-    let engines = layouts::catalog();
-    let plans: Vec<firing::FiringPlan> = engines.iter().map(|e| e.firing_plan()).collect();
-    let firing_text: Vec<String> = plans.iter().map(|p| p.summary()).collect();
+    // menu: um motor por tecla; esquerda/direita mudam o número de cilindros do selecionado
+    let mut menu = layouts::Layout::catalog();
+    // a busca da ignição pode demorar nos motores grandes: guarda o resultado de cada configuração
+    let mut cache: HashMap<layouts::Layout, Rc<Loaded>> = HashMap::new();
     let mut preset: usize = std::env::args()
         .nth(1)
         .and_then(|a| a.parse::<usize>().ok())
-        .map_or(0, |n| n.clamp(1, engines.len()) - 1);
+        .map_or(0, |n| n.clamp(1, menu.len()) - 1);
+    let mut engine = load(&mut cache, menu[preset]);
     let mut rpm: f32 = 40.0;
     let mut paused = false;
     let mut rng = ecs::systems::particles::Rng::new(0x9E37_79B9);
-    assembly::spawn(&mut world, &engines[preset], &plans[preset], center, rpm);
+    assembly::spawn(&mut world, &engine.spec, &engine.plan, center, rpm);
 
     while !rl.window_should_close() {
         let dt = rl.get_frame_time();
@@ -67,13 +72,26 @@ fn main() {
                 iso.reset_camera();
             }
         }
-        for (i, key) in keys.into_iter().take(engines.len()).enumerate() {
+        let mut reload = false;
+        for (i, key) in keys.into_iter().take(menu.len()).enumerate() {
             if rl.is_key_pressed(key) {
                 preset = i;
-                iso.reset();
-                world.clear();
-                assembly::spawn(&mut world, &engines[preset], &plans[preset], center, rpm);
+                reload = true;
             }
+        }
+        for (key, up) in [(KeyboardKey::KEY_RIGHT, true), (KeyboardKey::KEY_LEFT, false)] {
+            if rl.is_key_pressed(key)
+                && let Some(next) = menu[preset].step_cylinders(up)
+            {
+                menu[preset] = next;
+                reload = true;
+            }
+        }
+        if reload {
+            iso.reset();
+            world.clear();
+            engine = load(&mut cache, menu[preset]);
+            assembly::spawn(&mut world, &engine.spec, &engine.plan, center, rpm);
         }
         if rl.is_key_pressed(KeyboardKey::KEY_SPACE) {
             paused = !paused;
@@ -123,7 +141,7 @@ fn main() {
             Color::WHITE,
         );
 
-        hud(&mut d, &engines, &firing_text[preset], preset, rpm, paused);
+        hud(&mut d, &menu, &engine, preset, rpm, paused);
     }
 }
 
@@ -139,9 +157,30 @@ fn framed(d: &mut RaylibDrawHandle, x: i32, y: i32, w: i32, h: i32) {
     d.draw_rectangle_lines_ex(Rectangle::new(x as f32, y as f32, w as f32, h as f32), 3.0, Color::new(230, 235, 235, 255));
 }
 
-fn hud(d: &mut RaylibDrawHandle, engines: &[assembly::EngineSpec], firing: &str, preset: usize, rpm: f32, paused: bool) {
+/// Motor montado e o plano de ignição, com o texto da interface.
+struct Loaded {
+    spec: assembly::EngineSpec,
+    plan: firing::FiringPlan,
+    firing_text: String,
+}
+
+/// Monta (ou reaproveita) o motor de uma configuração do menu.
+fn load(cache: &mut HashMap<layouts::Layout, Rc<Loaded>>, layout: layouts::Layout) -> Rc<Loaded> {
+    cache
+        .entry(layout)
+        .or_insert_with(|| {
+            let spec = layout.spec().expect("configuracao do menu respeita os limites do contexto");
+            let plan = spec.firing_plan();
+            let firing_text = plan.summary();
+            Rc::new(Loaded { spec, plan, firing_text })
+        })
+        .clone()
+}
+
+fn hud(d: &mut RaylibDrawHandle, menu: &[layouts::Layout], engine: &Loaded, preset: usize, rpm: f32, paused: bool) {
     // título
-    let spec = &engines[preset];
+    let spec = &engine.spec;
+    let firing = engine.firing_text.as_str();
     let (bw, bh) = (500, 108);
     let bx = WIN_W / 2 - bw / 2;
     framed(d, bx, 18, bw, bh);
@@ -150,18 +189,19 @@ fn hud(d: &mut RaylibDrawHandle, engines: &[assembly::EngineSpec], firing: &str,
     centered(d, firing, WIN_W / 2, 90, 12, Color::LIGHTGRAY);
 
     // menu de motores
-    framed(d, 16, 16, 236, 28 + 24 * engines.len() as i32 + 74);
-    for (i, e) in engines.iter().enumerate() {
+    framed(d, 16, 16, 236, 28 + 24 * menu.len() as i32 + 92);
+    for (i, e) in menu.iter().enumerate() {
         let col = if i == preset { Color::new(250, 200, 70, 255) } else { Color::GRAY };
-        d.draw_text(&format!("{} {}", i + 1, e.name), 30, 28 + 24 * i as i32, 20, col);
+        d.draw_text(&format!("{} {}", i + 1, e.name()), 30, 28 + 24 * i as i32, 20, col);
     }
-    let y = 28 + 24 * engines.len() as i32 + 6;
+    let y = 28 + 24 * menu.len() as i32 + 6;
     d.draw_rectangle(30, y + 4, 12, 12, Color::new(100, 215, 215, 255));
     d.draw_text("admissao", 50, y, 16, Color::LIGHTGRAY);
     d.draw_rectangle(140, y + 4, 12, 12, Color::new(250, 200, 70, 255));
     d.draw_text("escape", 160, y, 16, Color::LIGHTGRAY);
     d.draw_text("setas: RPM   espaco: pausa   v: vista", 30, y + 24, 14, Color::GRAY);
     d.draw_text("mouse: girar   roda: zoom   r: reset", 30, y + 42, 14, Color::GRAY);
+    d.draw_text("esq/dir: numero de cilindros", 30, y + 60, 14, Color::GRAY);
 
     // RPM numérico, embaixo do medidor
     framed(d, 826, 706, 148, 38);

@@ -12,7 +12,9 @@
 //!
 //! Cada contexto expõe funções que devolvem um [`EngineSpec`] e escolhem a [`FiringRule`]
 //! apropriada. O resto do programa (ECS, peças, vistas) não sabe qual contexto montou o motor.
-//! Para uma arquitetura nova: crie o módulo, declare-o aqui e acrescente-o em [`catalog`].
+//! Cada contexto também declara os seus [`Limits`] de cilindros (`LIMITS`) e valida o pedido em
+//! `spec(n)`. Para uma arquitetura nova: crie o módulo, declare-o aqui, acrescente uma variante em
+//! [`Layout`] e inclua-a em [`Layout::catalog`].
 //!
 //! Os cilindros são numerados na ordem em que cada contexto os cria. Só a geometria dos blocos
 //! VR/W foi conferida em fontes (ver `docs/levantamento-motores.md`).
@@ -64,18 +66,113 @@ fn complete(pin: usize, bank: usize, spec: CylinderSpec) -> CylinderAssembly {
     }
 }
 
-/// Todos os motores da demonstração, na ordem das teclas `1`..`8`.
-pub fn catalog() -> Vec<EngineSpec> {
-    vec![
-        single::single(),
-        single::head_only(),
-        v::v_twin(),
-        inline::inline4(),
-        v::v4(),
-        vr::vr6(),
-        w::w8(),
-        w::w12(),
-    ]
+/// Quantos cilindros um contexto aceita: de `min` a `max`, de `step` em `step`.
+///
+/// É a regra de configuração do contexto (ex.: um V precisa de número par de cilindros, porque
+/// cada moente recebe um cilindro de cada bancada). Os limites são do **modelo**, não de motores
+/// reais: não foi verificado quais contagens existem em produção.
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    pub min: usize,
+    pub max: usize,
+    pub step: usize,
+}
+
+impl Limits {
+    pub fn contains(&self, n: usize) -> bool {
+        (self.min..=self.max).contains(&n) && (n - self.min).is_multiple_of(self.step)
+    }
+
+    /// Valida `n` para o contexto `what`, com mensagem que diz a regra.
+    pub fn check(&self, what: &str, n: usize) -> Result<(), InvalidCount> {
+        if self.contains(n) {
+            return Ok(());
+        }
+        let rule = if self.step == 1 { String::new() } else { format!(", de {} em {}", self.step, self.step) };
+        Err(InvalidCount(format!("{what} aceita de {} a {} cilindros{rule} (recebeu {n})", self.min, self.max)))
+    }
+
+    /// Próxima contagem válida, subindo (`up`) ou descendo; `None` no limite.
+    pub fn next(&self, n: usize, up: bool) -> Option<usize> {
+        let m = if up { n.checked_add(self.step)? } else { n.checked_sub(self.step)? };
+        self.contains(m).then_some(m)
+    }
+}
+
+/// Número de cilindros fora da regra do contexto.
+#[derive(Debug)]
+pub struct InvalidCount(pub String);
+
+impl std::fmt::Display for InvalidCount {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Um motor do catálogo: o contexto e, quando configurável, o número **total** de cilindros.
+/// É o que o usuário escolhe; [`Layout::spec`] monta o `EngineSpec` aplicando a regra do contexto.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Layout {
+    Single,
+    HeadOnly,
+    Inline(usize),
+    V(usize),
+    Vr(usize),
+    W(usize),
+}
+
+impl Layout {
+    /// Os motores da demonstração, na ordem das teclas `1`..`8`.
+    pub fn catalog() -> Vec<Layout> {
+        vec![Layout::Single, Layout::HeadOnly, Layout::V(2), Layout::Inline(4), Layout::V(4), Layout::Vr(6), Layout::W(8), Layout::W(12)]
+    }
+
+    pub fn name(&self) -> String {
+        match *self {
+            Layout::Single => "monocilindrico".into(),
+            Layout::HeadOnly => "so cabecote".into(),
+            Layout::Inline(n) => inline::name(n),
+            Layout::V(n) => v::name(n),
+            Layout::Vr(n) => vr::name(n),
+            Layout::W(n) => w::name(n),
+        }
+    }
+
+    /// Número de cilindros e os limites do contexto; `None` quando não é configurável.
+    pub fn cylinders(&self) -> Option<(usize, Limits)> {
+        match *self {
+            Layout::Single | Layout::HeadOnly => None,
+            Layout::Inline(n) => Some((n, inline::LIMITS)),
+            Layout::V(n) => Some((n, v::LIMITS)),
+            Layout::Vr(n) => Some((n, vr::LIMITS)),
+            Layout::W(n) => Some((n, w::LIMITS)),
+        }
+    }
+
+    /// Mesmo contexto com o número de cilindros no passo seguinte da regra, se existir.
+    pub fn step_cylinders(&self, up: bool) -> Option<Layout> {
+        let (n, limits) = self.cylinders()?;
+        let m = limits.next(n, up)?;
+        Some(match self {
+            Layout::Inline(_) => Layout::Inline(m),
+            Layout::V(_) => Layout::V(m),
+            Layout::Vr(_) => Layout::Vr(m),
+            Layout::W(_) => Layout::W(m),
+            Layout::Single | Layout::HeadOnly => return None,
+        })
+    }
+
+    /// Monta o motor, validando o número de cilindros contra a regra do contexto.
+    pub fn spec(&self) -> Result<EngineSpec, InvalidCount> {
+        match *self {
+            Layout::Single => Ok(single::single()),
+            Layout::HeadOnly => Ok(single::head_only()),
+            Layout::Inline(n) => inline::spec(n),
+            Layout::V(n) => v::spec(n),
+            Layout::Vr(n) => vr::spec(n),
+            Layout::W(n) => w::spec(n),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -88,12 +185,52 @@ mod tests {
     use hecs::{Entity, World};
     use raylib::prelude::Vector2;
 
+    /// Todo motor do catálogo e toda contagem de cilindros que cada contexto aceita.
+    fn all_specs() -> Vec<EngineSpec> {
+        let mut layouts = Layout::catalog();
+        for l in Layout::catalog() {
+            let mut cur = l;
+            while let Some(next) = cur.step_cylinders(true) {
+                layouts.push(next);
+                cur = next;
+            }
+            let mut cur = l;
+            while let Some(next) = cur.step_cylinders(false) {
+                layouts.push(next);
+                cur = next;
+            }
+        }
+        layouts.sort_by_key(|l| format!("{l:?}"));
+        layouts.dedup();
+        layouts.iter().map(|l| l.spec().unwrap()).collect()
+    }
+
+    #[test]
+    fn counts_outside_the_rule_are_rejected() {
+        for bad in [Layout::Inline(0), Layout::Inline(9), Layout::V(3), Layout::V(14), Layout::Vr(1), Layout::W(5), Layout::W(18)] {
+            let err = bad.spec().err().unwrap_or_else(|| panic!("{bad:?} deveria ser recusado"));
+            println!("{bad:?}: {err}");
+        }
+    }
+
+    #[test]
+    fn stepping_stays_inside_the_limits() {
+        assert_eq!(Layout::V(4).step_cylinders(true), Some(Layout::V(6)));
+        assert_eq!(Layout::V(2).step_cylinders(false), None);
+        assert_eq!(Layout::W(16).step_cylinders(true), None);
+        assert_eq!(Layout::Single.step_cylinders(true), None);
+    }
+
     /// Em todo motor do catálogo, nenhum par de cilindros dispara no mesmo instante.
     #[test]
     fn catalog_fires_one_cylinder_at_a_time() {
-        for spec in catalog() {
+        for spec in all_specs() {
+            let t = std::time::Instant::now();
             let plan = spec.firing_plan();
-            println!("{:16} {}", spec.name, plan.summary());
+            let took = t.elapsed();
+            println!("{:18} {}  [{:?}]", spec.name, plan.summary(), took);
+            // a busca roda ao trocar de motor: não pode travar a janela
+            assert!(took.as_secs_f64() < 1.0, "{}: ignição levou {:?}", spec.name, took);
             assert_one_at_a_time(&plan);
         }
     }
@@ -102,7 +239,7 @@ mod tests {
     /// expansão. Precisa bater com o plano: confere que os deslocamentos de ciclo foram aplicados.
     #[test]
     fn simulated_firing_matches_plan() {
-        for spec in catalog() {
+        for spec in all_specs() {
             let plan = spec.firing_plan();
             let mut world = World::new();
             // 60 rpm e passos de 1/720 s: o virabrequim avança 0,5° por passo

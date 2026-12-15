@@ -8,7 +8,7 @@
 //! os moentes em até 30° entre os dois cilindros. É uma escolha de modelagem: não foi verificado
 //! como os W reais resolvem isso no virabrequim.
 
-use super::{crank, vr};
+use super::{crank, vr, InvalidCount, Limits};
 use crate::assembly::EngineSpec;
 use crate::ecs::cycle::Cycle;
 use crate::firing::FiringRule;
@@ -16,29 +16,29 @@ use crate::firing::FiringRule;
 /// Ângulo do V entre os dois blocos VR.
 const BLOCK_ANGLE: f32 = 72.0;
 
-/// W de dois blocos VR de `cylinders_per_vr` cilindros cada.
-pub fn w(name: &'static str, cylinders_per_vr: usize) -> EngineSpec {
+/// Total par, de 4 (2 × VR2) a 16 (2 × VR8): dois blocos VR iguais. O W8, o W12 e o W16 aparecem
+/// nas fontes consultadas; as demais contagens são extrapolação do modelo.
+pub const LIMITS: Limits = Limits { min: 4, max: 16, step: 2 };
+
+pub fn name(n: usize) -> String {
+    format!("W{n} (2 x VR{})", n / 2)
+}
+
+/// W de `n` cilindros no total: dois blocos VR de `n / 2`.
+pub fn spec(n: usize) -> Result<EngineSpec, InvalidCount> {
+    LIMITS.check("W", n)?;
+    let cylinders_per_vr = n / 2;
     let mut cylinders = Vec::new();
     for (bank, sign) in [-1.0f32, 1.0].into_iter().enumerate() {
         cylinders.extend(vr::block(sign * BLOCK_ANGLE / 2.0, bank, cylinders_per_vr));
     }
-    EngineSpec {
-        name,
+    Ok(EngineSpec {
+        name: name(n),
         cycle: Cycle::FourStroke,
         crank: crank(cylinders_per_vr, true, vr::PIN_SPACING),
         cylinders,
         firing: FiringRule::SHARED_PINS,
-    }
-}
-
-/// W8: dois blocos VR4.
-pub fn w8() -> EngineSpec {
-    w("W8 (2 x VR4)", 4)
-}
-
-/// W12: dois blocos VR6.
-pub fn w12() -> EngineSpec {
-    w("W12 (2 x VR6)", 6)
+    })
 }
 
 #[cfg(test)]
@@ -48,21 +48,21 @@ mod tests {
 
     #[test]
     fn w12_is_even_and_one_at_a_time() {
-        let plan = w12().firing_plan();
+        let plan = spec(12).unwrap().firing_plan();
         assert!(plan.even, "{:?}", plan.intervals_deg);
         assert_one_at_a_time(&plan);
     }
 
     #[test]
     fn w8_is_even_and_one_at_a_time() {
-        let plan = w8().firing_plan();
+        let plan = spec(8).unwrap().firing_plan();
         assert!(plan.even, "{:?}", plan.intervals_deg);
         assert_one_at_a_time(&plan);
     }
 
     #[test]
     fn blocks_are_vr_blocks() {
-        let s = w12();
+        let s = spec(12).unwrap();
         assert_eq!(s.cylinders.len(), 12);
         assert!(s.cylinders.iter().all(|c| matches!(c.head.as_ref().map(|h| h.kind), Some(crate::parts::head::HeadKind::SharedVr { .. }))));
     }

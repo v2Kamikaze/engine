@@ -10,7 +10,7 @@
 //!
 //! [`block`] é reaproveitado pelo contexto W, que é composto de dois blocos VR.
 
-use super::{complete, crank, cylinder};
+use super::{complete, crank, cylinder, InvalidCount, Limits};
 use crate::assembly::{CylinderAssembly, EngineSpec};
 use crate::ecs::cycle::Cycle;
 use crate::firing::FiringRule;
@@ -36,20 +36,24 @@ pub fn block(center_deg: f32, bank: usize, cylinders: usize) -> Vec<CylinderAsse
         .collect()
 }
 
+/// De 2 a 8 cilindros (limite do modelo; as fontes consultadas citam VR4, VR6 e VR8 em blocos de
+/// W, mas não foi verificado quais VR existem isolados).
+pub const LIMITS: Limits = Limits { min: 2, max: 8, step: 1 };
+
+pub fn name(n: usize) -> String {
+    format!("VR{n}")
+}
+
 /// VR de `cylinders` cilindros, na vertical.
-pub fn vr(name: &'static str, cylinders: usize) -> EngineSpec {
-    EngineSpec {
-        name,
+pub fn spec(cylinders: usize) -> Result<EngineSpec, InvalidCount> {
+    LIMITS.check("VR", cylinders)?;
+    Ok(EngineSpec {
+        name: name(cylinders),
         cycle: Cycle::FourStroke,
         crank: crank(cylinders, true, PIN_SPACING),
         cylinders: block(0.0, 0, cylinders),
         firing: FiringRule::OWN_PINS,
-    }
-}
-
-/// VR6.
-pub fn vr6() -> EngineSpec {
-    vr("VR6", 6)
+    })
 }
 
 #[cfg(test)]
@@ -59,7 +63,7 @@ mod tests {
 
     #[test]
     fn vr6_is_even_without_splitting() {
-        let plan = vr6().firing_plan();
+        let plan = spec(6).unwrap().firing_plan();
         assert!(plan.even, "{:?}", plan.intervals_deg);
         assert!(!plan.split);
         assert_one_at_a_time(&plan);

@@ -28,7 +28,7 @@ pub struct CylinderAssembly {
 }
 
 pub struct EngineSpec {
-    pub name: &'static str,
+    pub name: String,
     pub cycle: Cycle,
     pub crank: CrankSpec,
     pub cylinders: Vec<CylinderAssembly>,

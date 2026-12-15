@@ -49,6 +49,8 @@ pub struct FiringPlan {
     pub cylinder_phases_deg: Vec<f64>,
     /// Algum moente foi dividido para uniformizar a ignição.
     pub split: bool,
+    /// Maior diferença, em graus, entre a fase de um cilindro e a da manivela que ele divide.
+    pub max_split_deg: f64,
     /// Deslocamento de ciclo de cada cilindro, em graus (múltiplo de 360).
     pub cycle_offsets_deg: Vec<f64>,
     /// Ângulo do virabrequim (0..período) em que cada cilindro dispara. Usado nos testes.
@@ -66,7 +68,7 @@ impl FiringPlan {
     /// Texto curto para a interface.
     pub fn summary(&self) -> String {
         let order = self.order.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join("-");
-        let split = if self.split { "  |  moente dividido" } else { "" };
+        let split = if self.split { format!("  |  moente dividido ate {} graus", self.max_split_deg.round()) } else { String::new() };
         if self.even {
             format!("ignicao {}  |  {} graus entre disparos{}", order, self.intervals_deg.first().map_or(0.0, |v| v.round()), split)
         } else {

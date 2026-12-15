@@ -12,10 +12,8 @@ use super::{FiringPlan, FiringRule};
 
 /// (pontuação, fases das manivelas, volta de cada cilindro, ângulos de disparo)
 type Candidate = (f64, Vec<f64>, Vec<usize>, Vec<f64>);
-/// (desvio, fases das manivelas, fase por cilindro, voltas, ângulos de disparo)
-type SplitCandidate = (f64, Vec<f64>, Vec<f64>, Vec<usize>, Vec<f64>);
-/// (fase por cilindro, voltas, ângulos de disparo, pior desvio)
-type SplitResult = (Vec<f64>, Vec<usize>, Vec<f64>, f64);
+/// Divisão construída: (fase de cada manivela, fase por cilindro, volta por cilindro, ângulos de disparo)
+type Constructed = (Vec<f64>, Vec<f64>, Vec<usize>, Vec<f64>);
 
 const EPS: f64 = 1e-6;
 
@@ -26,8 +24,6 @@ struct Problem<'a> {
     /// Fase do ciclo em que ocorre a ignição (período/2 num 4 tempos).
     fire: f64,
     revs: usize,
-    /// Maior diferença de ângulo aceita entre cilindros que dividem um moente.
-    max_split: f64,
 }
 
 impl Problem<'_> {
@@ -183,7 +179,7 @@ fn asymmetry(phases: &[f64]) -> f64 {
 pub fn plan(axes_deg: &[f64], pins: &[usize], pin_count: usize, period_deg: f64, fire_phase_deg: f64, rule: &FiringRule) -> FiringPlan {
     let n = axes_deg.len();
     let revs = ((period_deg / 360.0).round() as usize).max(1);
-    let p = Problem { axes: axes_deg, pins, period: period_deg, fire: fire_phase_deg, revs, max_split: rule.max_split_deg };
+    let p = Problem { axes: axes_deg, pins, period: period_deg, fire: fire_phase_deg, revs };
 
     let finish = |phases: Vec<f64>, cyl_phases: Vec<f64>, ms: Vec<usize>, fires: Vec<f64>| {
         let mut order: Vec<usize> = (0..n).collect();
@@ -197,10 +193,19 @@ pub fn plan(axes_deg: &[f64], pins: &[usize], pin_count: usize, period_deg: f64,
             .collect();
         let step = period_deg / n as f64;
         let even = unevenness(&fires, period_deg) < 1e-3 && intervals.iter().all(|g| (g - step).abs() < 1e-3);
-        let split = cyl_phases.iter().enumerate().any(|(i, ph)| (ph - phases[pins[i]]).abs() > 1e-6);
+        let max_split_deg = cyl_phases
+            .iter()
+            .enumerate()
+            .map(|(i, ph)| {
+                let d = (ph - phases[pins[i]]).rem_euclid(360.0);
+                d.min(360.0 - d)
+            })
+            .fold(0.0, f64::max);
+        let split = max_split_deg > 1e-6;
         FiringPlan {
             cylinder_phases_deg: cyl_phases,
             split,
+            max_split_deg,
             cycle_offsets_deg: ms.iter().map(|&m| 360.0 * m as f64).collect(),
             fire_deg: fires,
             order,
@@ -220,7 +225,7 @@ pub fn plan(axes_deg: &[f64], pins: &[usize], pin_count: usize, period_deg: f64,
                 if best_even.as_ref().is_none_or(|b| asym < b.0 - 1e-9) {
                     best_even = Some((asym, ph.to_vec(), ms, fires));
                 }
-                return !rule.prefer_symmetric;
+                return !rule.prefer_symmetric || n > 6; // acima de 6 a busca exaustiva fica lenta
             }
             false
         });
@@ -230,22 +235,27 @@ pub fn plan(axes_deg: &[f64], pins: &[usize], pin_count: usize, period_deg: f64,
         return finish(ph, cyl, ms, fires);
     }
 
-    // 2) sem solução uniforme: o moente dividido que menos se afasta do compartilhado, senão a
-    //    aproximação mais uniforme com moentes compartilhados.
-    let mut best_split: Option<SplitCandidate> = None;
+    // 2) moente dividido: atribui os cilindros aos instantes de disparo uniformes e deixa a fase
+    //    de cada cilindro ser a que o instante exige. Procura o menor afastamento (em passos de
+    //    6°) dentro do limite da regra, para o desenho ficar o mais próximo do moente comum.
+    if rule.allow_split {
+        let mut limit = 0.0;
+        while limit <= rule.max_split_deg + 1e-9 {
+            if let Some((ph, cyl, ms, fires)) = p.construct_split(pin_count, limit) {
+                return finish(ph, cyl, ms, fires);
+            }
+            limit += 6.0;
+        }
+    }
+
+    // 3) sem solução uniforme: a aproximação mais uniforme com moentes compartilhados.
     let mut best_shared: Option<Candidate> = None;
     let mut leaves = 0usize;
     let mut consider = |ph: &[f64], ms: Vec<usize>| {
         let fires: Vec<f64> = (0..n).map(|i| p.fire_angle(i, ph[pins[i]], ms[i])).collect();
         let score = unevenness(&fires, period_deg);
         if best_shared.as_ref().is_none_or(|b| score < b.0) {
-            best_shared = Some((score, ph.to_vec(), ms.clone(), fires.clone()));
-        }
-        if rule.allow_split
-            && let Some((cyl, ms2, out, worst)) = p.split_even(ph, &fires)
-            && best_split.as_ref().is_none_or(|b| worst < b.0)
-        {
-            best_split = Some((worst, ph.to_vec(), cyl, ms2, out));
+            best_shared = Some((score, ph.to_vec(), ms, fires));
         }
     };
     for m0 in 0..revs {
@@ -296,7 +306,17 @@ pub fn plan(axes_deg: &[f64], pins: &[usize], pin_count: usize, period_deg: f64,
             leaves >= rule.search_limit
         });
     }
-    if let Some((_, ph, cyl, ms, fires)) = best_split {
+    // 4) garantia: se a aproximação ainda tem disparos coincidentes e a regra permite dividir,
+    //    divide sem limite. Um motor assim é pouco realista, e `max_split_deg` mostra o quanto.
+    let coincident = best_shared.as_ref().is_some_and(|(_, _, _, f)| {
+        let mut f = f.clone();
+        f.sort_by(|a, b| a.total_cmp(b));
+        f.windows(2).any(|w| w[1] - w[0] < EPS)
+    });
+    if rule.allow_split
+        && coincident
+        && let Some((ph, cyl, ms, fires)) = p.construct_split(pin_count, 360.0)
+    {
         return finish(ph, cyl, ms, fires);
     }
     match best_shared {
@@ -312,51 +332,83 @@ pub fn plan(axes_deg: &[f64], pins: &[usize], pin_count: usize, period_deg: f64,
     }
 }
 
+
 impl Problem<'_> {
-    /// Redistribui os disparos de modo uniforme, mantendo a ordem de ignição, e calcula a fase
-    /// do moente de cada cilindro. Aceita só se nenhum cilindro precisar se afastar da fase do
-    /// seu moente em mais que `max_split`.
-    fn split_even(&self, phases: &[f64], fires: &[f64]) -> Option<SplitResult> {
+    /// Fase que o cilindro `i` precisa ter para disparar no instante do `slot`.
+    fn required_phase(&self, i: usize, slot: usize) -> f64 {
+        (self.axes[i] + self.fire - slot as f64 * self.step()).rem_euclid(360.0)
+    }
+
+    /// Constrói disparos uniformes dando a cada cilindro um instante (slot) e a fase que ele
+    /// exige. Os cilindros de um moente só podem se afastar da fase comum (o ponto médio) por
+    /// `limit` graus. Devolve `None` se nenhuma atribuição serve.
+    fn construct_split(&self, pin_count: usize, limit: f64) -> Option<Constructed> {
         let n = self.n();
-        let step = self.step();
-        let mut order: Vec<usize> = (0..n).collect();
-        order.sort_by(|&a, &b| fires[a].total_cmp(&fires[b]));
-        // a posição 0 fica onde o primeiro disparo já está
-        let base = fires[order[0]];
+        let groups: Vec<Vec<usize>> = (0..pin_count).map(|k| (0..n).filter(|&i| self.pins[i] == k).collect()).collect();
+        let mut slot_of = vec![0usize; n];
+        let mut used = vec![false; n];
+        let mut mids = vec![0.0; pin_count];
+        if !self.place_pin(0, 0, &groups, limit, &mut slot_of, &mut used, &mut mids) {
+            return None;
+        }
         let mut cyl = vec![0.0; n];
         let mut ms = vec![0usize; n];
-        let mut out = vec![0.0; n];
-        let mut worst = 0.0f64;
-        for (k, &i) in order.iter().enumerate() {
-            let target = (base + k as f64 * step).rem_euclid(self.period);
-            let shared = phases[self.pins[i]];
-            let mut best: Option<(f64, f64, usize)> = None;
-            for m in 0..self.revs {
-                let ph = (self.axes[i] + self.fire - 360.0 * m as f64 - target).rem_euclid(360.0);
-                let mut d = (ph - shared).rem_euclid(360.0);
-                if d > 180.0 {
-                    d -= 360.0;
-                }
-                if best.is_none_or(|b| d.abs() < b.0.abs()) {
-                    best = Some((d, ph, m));
-                }
-            }
-            let (d, ph, _) = best?;
-            if d.abs() > self.max_split {
-                return None;
-            }
-            // a fase foi reduzida a 0..360°, então recalcula a volta que leva exatamente ao alvo
-            let m = (0..self.revs).find(|&m| {
-                let e = (self.fire_angle(i, ph, m) - target).rem_euclid(self.period);
+        let mut fires = vec![0.0; n];
+        for i in 0..n {
+            let t = slot_of[i] as f64 * self.step();
+            cyl[i] = self.required_phase(i, slot_of[i]);
+            ms[i] = (0..self.revs).find(|&m| {
+                let e = (self.fire_angle(i, cyl[i], m) - t).rem_euclid(self.period);
                 e < EPS || e > self.period - EPS
             })?;
-            worst = worst.max(d.abs());
-            cyl[i] = ph;
-            ms[i] = m;
-            out[i] = target;
+            fires[i] = t;
         }
-        Some((cyl, ms, out, worst))
+        Some((mids, cyl, ms, fires))
     }
+
+    /// Recursão da busca: escolhe os instantes dos cilindros do moente `pin` (o `idx`-ésimo da
+    /// lista) entre os ainda livres, mantendo o afastamento dentro de `limit`.
+    #[allow(clippy::too_many_arguments)]
+    fn place_pin(&self, pin: usize, idx: usize, groups: &[Vec<usize>], limit: f64, slot_of: &mut [usize], used: &mut [bool], mids: &mut [f64]) -> bool {
+        if pin == groups.len() {
+            return true;
+        }
+        let group = &groups[pin];
+        if idx == group.len() {
+            // moente completo: a fase comum é o ponto médio do menor arco que cobre as fases exigidas
+            let phases: Vec<f64> = group.iter().map(|&i| self.required_phase(i, slot_of[i])).collect();
+            let (half, mid) = covering_arc(&phases);
+            if half > limit + EPS {
+                return false;
+            }
+            mids[pin] = mid;
+            return self.place_pin(pin + 1, 0, groups, limit, slot_of, used, mids);
+        }
+        for slot in 0..self.n() {
+            if used[slot] {
+                continue;
+            }
+            used[slot] = true;
+            slot_of[group[idx]] = slot;
+            if self.place_pin(pin, idx + 1, groups, limit, slot_of, used, mids) {
+                return true;
+            }
+            used[slot] = false;
+        }
+        false
+    }
+}
+
+/// Menor arco (em graus) que contém todos os ângulos: devolve (metade da largura, ponto médio).
+fn covering_arc(phases: &[f64]) -> (f64, f64) {
+    let mut best = (f64::MAX, 0.0);
+    for &r in phases {
+        let width = phases.iter().map(|&p| (p - r).rem_euclid(360.0)).fold(0.0, f64::max);
+        if width < best.0 {
+            best = (width, r);
+        }
+    }
+    (best.0 / 2.0, (best.1 + best.0 / 2.0).rem_euclid(360.0))
 }
 
 #[cfg(test)]
