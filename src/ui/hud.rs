@@ -19,8 +19,9 @@ pub fn rects() -> Vec<Rectangle> {
 }
 
 /// Desenha o HUD por cima da cena.
-pub fn draw(d: &mut RaylibDrawHandle, line: &AssemblyLine, revs: &Revs, paused: bool) {
+pub fn draw(d: &mut RaylibDrawHandle, line: &AssemblyLine, revs: &Revs, paused: bool, fps: u32) {
     title(d, line);
+    fps_label(d, fps);
     controls(d);
     rpm_box(d, revs, paused);
 }
@@ -58,6 +59,16 @@ fn controls(d: &mut RaylibDrawHandle) {
 }
 
 /// RPM numérico, embaixo do medidor.
+/// Quadros por segundo, embaixo do título: verde a 55 ou mais, amarelo a 30 ou mais, vermelho abaixo.
+fn fps_label(d: &mut RaylibDrawHandle, fps: u32) {
+    let color = match fps {
+        55.. => TEAL,
+        30..=54 => GOLD,
+        _ => RED,
+    };
+    centered(d, &format!("{fps} FPS"), TITLE.0 + TITLE.2 / 2, TITLE.1 + TITLE.3 + 6, 14, color);
+}
+
 fn rpm_box(d: &mut RaylibDrawHandle, revs: &Revs, paused: bool) {
     panel(d, r(RPM_BOX), None);
     let label = if paused { "PAUSED".to_string() } else { format!("{:.0} RPM", revs.rpm()) };

@@ -125,7 +125,8 @@ fn main() {
         iso.render(&mut d, &world, WIN_W as f32, WIN_H as f32, ENGINE_ORIGIN);
         view::gauge::rpm_gauge(revs.rpm(), &mut d, Vector2::new(900.0, 650.0), 52.0, view::gauge::LINE);
 
-        ui::hud::draw(&mut d, &line, &revs, paused);
+        let fps = d.get_fps();
+        ui::hud::draw(&mut d, &line, &revs, paused, fps);
         configurator.draw(&mut d, library.registry(), &config, &line);
     }
 }
