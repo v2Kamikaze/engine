@@ -4,6 +4,7 @@ use engine::{
     assembly::{despawn_engine, AssemblyLine, EngineConfig},
     ecs, engines,
     library::Library,
+    revs::Revs,
     ui::{self, configurator::Configurator},
     view,
 };
@@ -41,12 +42,12 @@ fn main() {
     let mut config = initial_config(&library, &args);
     let mut configurator = Configurator::default();
     let mut line: Rc<AssemblyLine> = library.get(&config);
-    let mut rpm: f32 = 40.0;
+    let mut revs = Revs::default();
     let mut paused = false;
     let mut rng = ecs::Rng::new(0x9E37_79B9);
     // o clique que começou fora da interface é que gira a câmera (clicar nos botões não gira)
     let mut dragging = false;
-    let mut engine = line.assemble(&mut world, center, rpm).expect("a linha foi validada ao ser construida");
+    let mut engine = line.assemble(&mut world, center, revs.visual_rpm()).expect("a linha foi validada ao ser construida");
 
     while !rl.window_should_close() {
         let dt = rl.get_frame_time();
@@ -61,7 +62,7 @@ fn main() {
             iso.reset();
             despawn_engine(&mut world, engine);
             line = library.get(&config);
-            engine = line.assemble(&mut world, center, rpm).expect("a linha foi validada ao ser construida");
+            engine = line.assemble(&mut world, center, revs.visual_rpm()).expect("a linha foi validada ao ser construida");
         }
         if rl.is_key_pressed(KeyboardKey::KEY_V) {
             isometric = !isometric;
@@ -88,25 +89,21 @@ fn main() {
         if rl.is_key_pressed(KeyboardKey::KEY_SPACE) {
             paused = !paused;
         }
-        let mut changed = false;
         if rl.is_key_down(KeyboardKey::KEY_UP) {
-            rpm = (rpm + 60.0 * dt).min(view::flat::MAX_RPM);
-            changed = true;
+            revs.raise(dt);
         }
         if rl.is_key_down(KeyboardKey::KEY_DOWN) {
-            rpm = (rpm - 60.0 * dt).max(1.0);
-            changed = true;
+            revs.lower(dt);
         }
-        if changed {
-            for s in world.query_mut::<&mut ecs::Spin>() {
-                s.rpm = rpm;
-            }
+        // a cena gira no RPM da animação, não no real
+        for s in world.query_mut::<&mut ecs::Spin>() {
+            s.rpm = revs.visual_rpm();
         }
 
         // simulação
         let sim_dt = if paused { 0.0 } else { dt };
         ecs::kinematics::step(&mut world, sim_dt);
-        let dcrank = sim_dt * rpm / 60.0 * std::f32::consts::TAU;
+        let dcrank = sim_dt * revs.visual_rpm() / 60.0 * std::f32::consts::TAU;
         ecs::particles::step(&mut world, sim_dt, dcrank, &mut rng);
 
         // desenho
@@ -114,13 +111,13 @@ fn main() {
         d.clear_background(view::flat::BG);
         if isometric {
             iso.render(&mut d, &world, WIN_W as f32, WIN_H as f32, ENGINE_ORIGIN);
-            view::flat::rpm_gauge(&world, &mut d, Vector2::new(900.0, 650.0), 52.0, view::flat::PIXEL as f32);
+            view::flat::rpm_gauge(revs.rpm(), &mut d, Vector2::new(900.0, 650.0), 52.0, view::flat::PIXEL as f32);
         } else {
             {
                 let mut tm = d.begin_texture_mode(&thread, &mut scene);
                 tm.clear_background(view::flat::BG);
                 let mut cam = tm.begin_mode2D(camera);
-                view::flat::draw(&world, &mut cam, low_w, low_h);
+                view::flat::draw(&world, &mut cam, low_w, low_h, revs.rpm());
             }
             d.draw_texture_pro(
                 &scene,
@@ -132,7 +129,7 @@ fn main() {
             );
         }
 
-        ui::hud::draw(&mut d, &line, rpm, paused);
+        ui::hud::draw(&mut d, &line, &revs, paused);
         configurator.draw(&mut d, library.registry(), &config, &line);
     }
 }

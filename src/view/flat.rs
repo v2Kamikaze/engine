@@ -1,6 +1,6 @@
 //! Sistemas de desenho: leem componentes e desenham. Não alteram o mundo.
 
-use crate::ecs::*;
+use crate::{ecs::*, revs::{GAUGE_MAX, REDLINE}};
 use hecs::{Entity, World};
 use raylib::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -34,7 +34,6 @@ pub const VIEW_SCALE: f32 = 1.5;
 const VIEW_CENTER: Vector2 = Vector2 { x: 500.0, y: 480.0 };
 /// Tamanho de um pixel da textura, em unidades de mundo.
 const PX: f32 = PIXEL as f32 / VIEW_SCALE;
-pub const MAX_RPM: f32 = 600.0;
 
 pub fn camera(low_w: u32, low_h: u32) -> Camera2D {
     Camera2D {
@@ -90,7 +89,7 @@ fn kind_color(k: ValveKind) -> Color {
 }
 
 /// Ordem de desenho = ordem de camadas.
-pub fn draw(world: &World, d: &mut RaylibDrawHandle, low_w: u32, low_h: u32) {
+pub fn draw(world: &World, d: &mut RaylibDrawHandle, low_w: u32, low_h: u32, rpm: f32) {
     block_fill(world, d);
     block_walls(world, d);
     crankcases(world, d);
@@ -103,7 +102,7 @@ pub fn draw(world: &World, d: &mut RaylibDrawHandle, low_w: u32, low_h: u32) {
     cam_lobes(world, d);
     valves(world, d);
     crank_discs(world, d);
-    rpm_gauge(world, d, screen_to_world(low_w, low_h, 900.0, 650.0), 52.0 / VIEW_SCALE, PX);
+    rpm_gauge(rpm, d, screen_to_world(low_w, low_h, 900.0, 650.0), 52.0 / VIEW_SCALE, PX);
 }
 
 fn cyl_frame(world: &World, cylinder: Entity) -> Option<(Frame, f32, f32)> {
@@ -276,8 +275,7 @@ fn particles(world: &World, d: &mut RaylibDrawHandle) {
 }
 
 /// Medidor de RPM circular. `c` e `radius` na unidade do desenho atual; `px` = espessura de 1 pixel.
-pub fn rpm_gauge(world: &World, d: &mut RaylibDrawHandle, c: Vector2, radius: f32, px: f32) {
-    let Some(rpm) = world.query::<&Spin>().iter().next().map(|s| s.rpm) else { return };
+pub fn rpm_gauge(rpm: f32, d: &mut RaylibDrawHandle, c: Vector2, radius: f32, px: f32) {
     let pt = |a: f32, k: f32| Vector2::new(c.x + a.cos() * radius * k, c.y + a.sin() * radius * k);
     // arco de 270° (de 135° a 405°, em coordenadas de tela, y para baixo)
     let (a0, sweep) = (135f32.to_radians(), 270f32.to_radians());
@@ -289,9 +287,9 @@ pub fn rpm_gauge(world: &World, d: &mut RaylibDrawHandle, c: Vector2, radius: f3
     }
     for i in 0..=10 {
         let a = a0 + sweep * i as f32 / 10.0;
-        d.draw_line_ex(pt(a, 0.82), pt(a, 0.95), px, if i >= 9 { ORANGE } else { PISTON });
+        d.draw_line_ex(pt(a, 0.82), pt(a, 0.95), px, if i as f32 / 10.0 >= REDLINE / GAUGE_MAX { ORANGE } else { PISTON });
     }
-    let a = a0 + sweep * (rpm / MAX_RPM).clamp(0.0, 1.0);
+    let a = a0 + sweep * (rpm / GAUGE_MAX).clamp(0.0, 1.0);
     d.draw_line_ex(c, pt(a, 0.78), px, Color::new(240, 120, 170, 255));
     d.draw_circle_v(c, px * 1.5, PISTON);
 }

@@ -2,12 +2,12 @@
 //! `configurator.rs`.
 
 use super::widgets::{centered, panel, rect, GOLD, RED, TEAL};
-use crate::assembly::AssemblyLine;
+use crate::{assembly::AssemblyLine, revs::Revs};
 use raylib::prelude::*;
 
 const TITLE: (i32, i32, i32, i32) = (330, 16, 440, 84);
 const CONTROLS: (i32, i32, i32, i32) = (780, 16, 204, 182);
-const RPM_BOX: (i32, i32, i32, i32) = (826, 706, 148, 38);
+const RPM_BOX: (i32, i32, i32, i32) = (826, 704, 148, 50);
 
 fn r(t: (i32, i32, i32, i32)) -> Rectangle {
     rect(t.0, t.1, t.2, t.3)
@@ -19,10 +19,10 @@ pub fn rects() -> Vec<Rectangle> {
 }
 
 /// Desenha o HUD por cima da cena.
-pub fn draw(d: &mut RaylibDrawHandle, line: &AssemblyLine, rpm: f32, paused: bool) {
+pub fn draw(d: &mut RaylibDrawHandle, line: &AssemblyLine, revs: &Revs, paused: bool) {
     title(d, line);
     controls(d);
-    rpm_box(d, rpm, paused);
+    rpm_box(d, revs, paused);
 }
 
 /// Título: nome e número de cilindros (a ignição fica no configurador).
@@ -37,7 +37,7 @@ fn title(d: &mut RaylibDrawHandle, line: &AssemblyLine) {
 
 fn controls(d: &mut RaylibDrawHandle) {
     let lines = [
-        ("up/down", "RPM"),
+        ("up/down", "RPM (real)"),
         ("space", "pause"),
         ("v", "2D/iso view"),
         ("mouse", "orbit, zoom"),
@@ -60,8 +60,11 @@ fn controls(d: &mut RaylibDrawHandle) {
 }
 
 /// RPM numérico, embaixo do medidor.
-fn rpm_box(d: &mut RaylibDrawHandle, rpm: f32, paused: bool) {
+fn rpm_box(d: &mut RaylibDrawHandle, revs: &Revs, paused: bool) {
     panel(d, r(RPM_BOX), None);
-    let label = if paused { "PAUSED".to_string() } else { format!("{rpm:.0} RPM") };
-    centered(d, &label, RPM_BOX.0 + RPM_BOX.2 / 2, RPM_BOX.1 + 8, 24, RED);
+    let label = if paused { "PAUSED".to_string() } else { format!("{:.0} RPM", revs.rpm()) };
+    let cx = RPM_BOX.0 + RPM_BOX.2 / 2;
+    centered(d, &label, cx, RPM_BOX.1 + 5, 22, RED);
+    // a animação não acompanha o giro real
+    centered(d, &format!("animation x1/{:.0}", revs.slowdown()), cx, RPM_BOX.1 + 31, 12, Color::LIGHTGRAY);
 }

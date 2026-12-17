@@ -165,6 +165,7 @@ numeração dos cilindros dos motores em V.
 * **Configurador** (painel à esquerda): botões de tipo (um por `EngineDesign` do registro), um
   controle `-`/`+` por parâmetro, a ordem de ignição, o ritmo, o moente dividido e, embaixo, a
   linha do tempo dos 720°. Teclas: `T` tipo, `P` parâmetro, esquerda/direita valor.
+* **RPM** (`revs.rs`): o medidor e o HUD mostram o RPM real (marcha lenta 800 a linha vermelha 7000, escolha do modelo); a cena gira num RPM comprimido (200 a 1200), com o fator mostrado no HUD.
 * **HUD**: título, controles, legenda das válvulas e RPM. Clicar nos painéis não gira a câmera.
 * Linha de comando opcional: `cargo run -- [line|v|vr|w] [cilindros] [2d]`.
 * Os textos são só ASCII porque a fonte padrão do raylib não tem acentos.
