@@ -2,7 +2,7 @@
 //! de escape. É só visual, como o gás dos motores de pistão.
 
 use super::particles::Rng;
-use crate::ecs::*;
+use crate::{ecs::*, ecu::Stroke};
 use hecs::{Entity, World};
 use std::collections::HashMap;
 

@@ -2,7 +2,7 @@ use super::vr_engine;
 use crate::{
     engines::common::{cylinders_param, reciprocating_args, reciprocating_params, Reciprocating},
     assembly::{AssemblyLine, BuildError, CylinderSlot, EngineDesign, ParamSpec, Params},
-    firing::{Basis, FiringSpec},
+    ecu::firing::{Basis, FiringSpec},
 };
 
 /// Ângulo entre as duas colunas de um bloco VR.

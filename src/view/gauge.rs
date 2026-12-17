@@ -1,7 +1,7 @@
 //! Medidor de RPM circular, desenhado por cima da cena.
 
 use super::palette::{BG, GREY, ORANGE, PISTON};
-use crate::revs::{GAUGE_MAX, REDLINE};
+use crate::ecu::revs::{GAUGE_MAX, REDLINE};
 use raylib::prelude::*;
 use std::f32::consts::TAU;
 

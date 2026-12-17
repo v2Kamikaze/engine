@@ -12,7 +12,7 @@
 //! "Mazda Wankel engine"). A flecha do arco da face (`sagitta`) é escolha nossa: um valor que
 //! deixa o rotor dentro da carcaça com folga (o teste confere).
 
-use crate::ecs::{Cycle, GasKind};
+use crate::{ecs::GasKind, ecu::Cycle};
 use hecs::Entity;
 use raylib::prelude::Vector2;
 use std::f32::consts::TAU;

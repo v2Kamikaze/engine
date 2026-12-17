@@ -1,7 +1,7 @@
 use super::{BuildError, CylinderSlot, Product};
 use crate::{
-    ecs::Cycle,
-    firing::FiringPlan,
+    ecu::Cycle,
+    ecu::firing::FiringPlan,
 };
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;

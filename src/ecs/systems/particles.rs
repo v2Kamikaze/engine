@@ -1,7 +1,7 @@
 //! Gás da câmara como partículas: entra pela válvula de admissão, queima na explosão
 //! e sai pela válvula de escape. É só visual; não alimenta a cinemática.
 
-use crate::ecs::*;
+use crate::{ecs::*, ecu::Stroke};
 use hecs::{Entity, World};
 use std::collections::HashMap;
 

@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     assembly::{EngineConfig, ParamSpec, Registry, despawn_engine},
     ecs::{Cylinder, Engine, PartOf, kinematics},
-    firing::assert_one_at_a_time,
+    ecu::firing::assert_one_at_a_time,
 };
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
@@ -98,7 +98,7 @@ fn simulated_firing_matches_plan() {
 /// cima ou para baixo). Acima de 4 cilindros a sobreposição é inevitável e correta.
 #[test]
 fn power_strokes_overlap_as_the_cycle_requires() {
-    use crate::ecs::Stroke;
+    use crate::ecu::Stroke;
     let reg = registry();
     for config in all_configs(&reg) {
         let line = reg.build(&config).unwrap();

@@ -1,8 +1,9 @@
 use super::design::RotaryEngine;
 use crate::{
     assembly::{AssemblyLine, BuildError, CylinderSlot, EccentricShaftStation, RotorsStation},
-    ecs::{Cycle, RotorShape},
-    firing::{Basis, FiringSpec},
+    ecs::RotorShape,
+    ecu::Cycle,
+    ecu::firing::{Basis, FiringSpec},
 };
 
 /// O eixo sobe tanto em relação à origem da janela: o rotativo é baixo, e a origem é a de um

@@ -2,9 +2,10 @@
 
 use engine::{
     assembly::{despawn_engine, AssemblyLine, EngineConfig},
-    ecs, engines,
+    ecs,
+    ecu::Revs,
+    engines,
     library::Library,
-    revs::Revs,
     ui::{self, configurator::Configurator},
     view,
 };

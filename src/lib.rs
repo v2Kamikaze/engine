@@ -1,5 +1,5 @@
 //! Simulador de motores: ECS (`hecs`) + `raylib`. Veja `docs/arquitetura.md` para o mapa das
-//! pastas.
+//! pastas. Os cálculos de ECU (ignição, ciclo, RPM) ficam em `ecu`.
 //!
 //! O motor é montado pelo configurador (painel à esquerda): `T` troca o tipo, `P` escolhe o
 //! parâmetro e esquerda/direita mudam o valor, ou clique nos botões. Também: `espaco` pausa,
@@ -9,10 +9,9 @@
 
 pub mod assembly;
 pub mod ecs;
+pub mod ecu;
 pub mod engines;
-pub mod firing;
 pub mod library;
 pub mod parts;
-pub mod revs;
 pub mod ui;
 pub mod view;

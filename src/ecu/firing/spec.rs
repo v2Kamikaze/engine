@@ -55,7 +55,7 @@ impl FiringSpec {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::firing::assert_one_at_a_time;
+    use crate::ecu::firing::assert_one_at_a_time;
 
     fn geometry<'a>(axes: &'a [f64], pins: &'a [usize]) -> FiringGeometry<'a> {
         FiringGeometry { axes_deg: axes, pins, period_deg: 720.0, fire_phase_deg: 360.0 }

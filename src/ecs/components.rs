@@ -3,7 +3,7 @@
 //! Peças se referem umas às outras por `Entity` (ex.: um `Piston` aponta para seu `Cylinder`),
 //! então qualquer combinação de peças pode ser montada sem mudar os sistemas.
 
-use crate::ecs::Cycle;
+use crate::ecu::Cycle;
 use hecs::Entity;
 use raylib::prelude::Vector2;
 

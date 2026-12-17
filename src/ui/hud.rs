@@ -2,7 +2,7 @@
 //! `configurator.rs`.
 
 use super::widgets::{centered, panel, rect, GOLD, RED, TEAL};
-use crate::{assembly::AssemblyLine, revs::Revs};
+use crate::{assembly::AssemblyLine, ecu::revs::Revs};
 use raylib::prelude::*;
 
 const TITLE: (i32, i32, i32, i32) = (330, 16, 440, 84);

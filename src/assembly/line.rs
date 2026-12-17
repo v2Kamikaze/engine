@@ -1,7 +1,8 @@
 use super::{BuildContext, BuildError, CylinderSlot, Product, Station};
 use crate::{
-    ecs::{Cycle, Engine, PartOf},
-    firing::{FiringGeometry, FiringPlan, FiringSpec},
+    ecs::{Engine, PartOf},
+    ecu::Cycle,
+    ecu::firing::{FiringGeometry, FiringPlan, FiringSpec},
 };
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;

@@ -11,19 +11,22 @@ src/
   main.rs            janela, laço principal e teclas (usa a biblioteca `engine`)
   lib.rs             declara os módulos; é a API pública da biblioteca
   library.rs         linhas de montagem já construídas (cache por configuração)
+  ecu/               tudo o que a central do carro calcula; sem raylib nem hecs
+    cycle.rs           Cycle e Stroke: tempo do ciclo a partir da fase (4 tempos e rotativo)
+    firing/            ignição: o que cada motor declara e o que resulta (ver "Ignição")
+      spec.rs            FiringSpec: ordem publicada ou virabrequim, e o cálculo do plano
+      plan.rs            FiringPlan: fases, ordem, intervalos, divisão de moente
+      basis.rs           Basis: de onde vem a declaração (fonte ou modelo)
+      geometry.rs        FiringGeometry: eixos e moentes que o cálculo precisa
+    ignition.rs        quando a vela faísca (começo da expansão, janela de 40°)
+    revs.rs            RPM: marcha lenta, corte na linha vermelha, RPM da animação
   ecs/               núcleo ECS, sem conhecer tipos de motor
     components.rs      dados puros: Frame, CrankPin, Cylinder, CamLobe, Valve, Engine, PartOf...
-    cycle.rs           ciclo (4 tempos por enquanto)
     systems/           kinematics (giro, biela, fase, comandos, válvulas) e particles (gás)
   parts/             peças que mais de um motor usa (Spec + spawn)
     geometry.rs        Geometry (builder): diâmetro, curso, biela, folga
     block.rs crank.rs cylinder.rs piston.rs
     head/              head_part.rs (trait), valvetrain.rs (mecanismo comum), direct_2v.rs
-  firing/            ignição: o que cada motor declara e o que resulta (ver "Ignição")
-    spec.rs            FiringSpec: ordem publicada ou virabrequim, e o cálculo do plano
-    plan.rs            FiringPlan: fases, ordem, intervalos, divisão de moente
-    basis.rs           Basis: de onde vem a declaração (fonte ou modelo)
-    geometry.rs        FiringGeometry: eixos e moentes que o cálculo precisa
   assembly/          a esteira
     line.rs            AssemblyLine e o builder (seções, estações, ignição)
     station.rs         trait Station e Product (o que cada estação precisa e entrega)
@@ -103,14 +106,14 @@ diferente (rotativo) não usaria `CrankshaftStation` nem pistões: teria as pró
 4. Registre em `engines::registry()`. A interface mostra o botão e os controles dos parâmetros
    sozinha.
 
-Outros pontos de extensão: novo ciclo (2 tempos, Atkinson) é uma variante em `ecs/cycle.rs::Cycle`;
+Outros pontos de extensão: novo ciclo (2 tempos, Atkinson) é uma variante em `ecu/cycle.rs::Cycle`;
 nova peça compartilhada vai em `parts/`. Os testes de `engines/mod.rs` passam a cobrir o motor novo
 automaticamente (ignição, simulação e tempo de montagem).
 
 ## Ignição
 
 Não há solucionador genérico: a ignição é do motor (e do cabeçote), então cada motor a **declara**
-(`FiringSpec`) e `firing/` só calcula o que resulta. Num 4 tempos o ciclo tem 720°, e cada cilindro
+(`FiringSpec`) e `ecu/firing/` só calcula o que resulta. Num 4 tempos o ciclo tem 720°, e cada cilindro
 tem uma fase (o ângulo do moente) e uma volta do ciclo (0 ou 1, que o comando decide).
 
 * `FiringSpec::Order`: a ordem de ignição publicada, com disparos uniformes. As fases dos moentes
@@ -165,7 +168,7 @@ numeração dos cilindros dos motores em V.
 * **Configurador** (painel à esquerda): botões de tipo (um por `EngineDesign` do registro), um
   controle `-`/`+` por parâmetro, a ordem de ignição, o ritmo, o moente dividido e, embaixo, a
   linha do tempo dos 720°. Teclas: `T` tipo, `P` parâmetro, esquerda/direita valor.
-* **RPM** (`revs.rs`): o medidor e o HUD mostram o RPM real (marcha lenta 800 a linha vermelha 7000, escolha do modelo); a cena gira num RPM comprimido (200 a 1200), com o fator mostrado no HUD.
+* **RPM** (`ecu/revs.rs`): o medidor e o HUD mostram o RPM real (marcha lenta 800 a linha vermelha 7000, escolha do modelo); a cena gira num RPM comprimido (200 a 1200), com o fator mostrado no HUD.
 * **HUD**: título, controles, legenda das válvulas e RPM. Clicar nos painéis não gira a câmera.
 * Linha de comando opcional: `cargo run -- [line|v|vr|w|rotary] [cilindros ou rotores]`.
 * Os textos são só ASCII porque a fonte padrão do raylib não tem acentos.

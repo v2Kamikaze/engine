@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     ecs::{kinematics, Chamber, RotorShape, WankelRotor},
-    firing::assert_one_at_a_time,
+    ecu::firing::assert_one_at_a_time,
 };
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;

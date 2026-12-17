@@ -1,6 +1,6 @@
 use crate::parts::Geometry;
 use super::*;
-use crate::firing::assert_one_at_a_time;
+use crate::ecu::firing::assert_one_at_a_time;
 
 #[test]
 fn vr6_is_even_without_splitting() {

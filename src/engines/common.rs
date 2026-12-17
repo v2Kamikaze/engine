@@ -4,7 +4,7 @@ use crate::{
     assembly::{
         AssemblyLineBuilder, BlocksStation, BuildError, CrankshaftStation, CylindersStation, Domain, ParamSpec, Params, PistonsStation,
     },
-    firing::FiringSpec,
+    ecu::firing::FiringSpec,
     parts::{BlockSpec, Geometry},
 };
 

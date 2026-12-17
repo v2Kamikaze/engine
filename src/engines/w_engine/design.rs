@@ -2,7 +2,7 @@ use super::w_engine;
 use crate::{
     engines::common::{cylinders_param, reciprocating_args, reciprocating_params, Reciprocating},
     assembly::{AssemblyLine, BuildError, EngineDesign, ParamSpec, Params},
-    firing::{Basis, FiringSpec},
+    ecu::firing::{Basis, FiringSpec},
 };
 
 /// O tipo de motor, para o registro.
