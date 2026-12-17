@@ -17,5 +17,6 @@ mod painter;
 mod renderer;
 mod rotary;
 mod scene;
+mod voxel_mesh;
 
 pub use renderer::Iso;

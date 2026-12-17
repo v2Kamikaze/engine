@@ -1,4 +1,4 @@
-use super::matrix::Mat4;
+use super::{matrix::Mat4, voxel_mesh::VoxelGrid};
 use raylib::prelude::*;
 use std::mem::ManuallyDrop;
 
@@ -54,9 +54,7 @@ impl Assets {
         let mut parts = Vec::new();
         for (_, name) in Part::ALL {
             let path = format!("{MODELS}/{name}.vox");
-            let model = rl.load_model(thread, &path).map_err(|e| format!("{path}: {e:?}"))?;
-            let b = unsafe { raylib::ffi::GetModelBoundingBox(*model.as_ref()) };
-            let (min, max) = (Vector3::new(b.min.x, b.min.y, b.min.z), Vector3::new(b.max.x, b.max.y, b.max.z));
+            let (model, min, max) = load_model(rl, thread, &path)?;
             let model = ManuallyDrop::new(model);
             // todos os materiais usam o mesmo shader
             for i in 0..model.materialCount as usize {
@@ -78,4 +76,23 @@ impl Assets {
         l.model.set_transform(&m.to_raylib());
         d.draw_model(&*l.model, Vector3::zero(), 1.0, tint);
     }
+}
+
+/// Lê um `.vox`, junta as faces dos voxels (`voxel_mesh`) e monta o modelo do raylib. Devolve também
+/// os cantos da caixa do modelo.
+fn load_model(rl: &mut RaylibHandle, thread: &RaylibThread, path: &str) -> Result<(Model, Vector3, Vector3), String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let mesh = VoxelGrid::parse(&bytes).and_then(|g| g.mesh()).map_err(|e| format!("{path}: {e}"))?;
+    let vertices: Vec<Vector3> = mesh.vertices.iter().map(|v| Vector3::new(v[0], v[1], v[2])).collect();
+    let normals: Vec<Vector3> = mesh.normals.iter().map(|v| Vector3::new(v[0], v[1], v[2])).collect();
+    let colors: Vec<Color> = mesh.colors.iter().map(|c| Color::new(c[0], c[1], c[2], c[3])).collect();
+    let texcoords = vec![Vector2::zero(); vertices.len()];
+    let (mut min, mut max) = (vertices[0], vertices[0]);
+    for v in &vertices {
+        (min, max) = (Vector3::new(min.x.min(v.x), min.y.min(v.y), min.z.min(v.z)), Vector3::new(max.x.max(v.x), max.y.max(v.y), max.z.max(v.z)));
+    }
+    let built = Mesh::gen_mesh(&vertices, &texcoords).normals(&normals).colors(&colors).indices(&mesh.indices).build(thread).map_err(|e| format!("{path}: {e:?}"))?;
+    // o modelo passa a ser o dono da malha
+    let model = rl.load_model_from_mesh(thread, unsafe { built.make_weak() }).map_err(|e| format!("{path}: {e:?}"))?;
+    Ok((model, min, max))
 }

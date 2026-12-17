@@ -52,7 +52,8 @@ src/
   view/              só desenha: palette.rs, gauge.rs (medidor de RPM), combustion.rs e iso/ (3D com peças de voxel):
                      assets.rs (carrega os .vox e o shader), painter.rs (peça ao longo de um
                      cilindro, de um eixo ou entre dois pontos), scene.rs (componentes -> peças),
-                     camera.rs (orbital), matrix.rs
+                     camera.rs (orbital), matrix.rs,
+                     voxel_mesh.rs (lê o .vox e junta as faces dos voxels numa malha só)
 assets/
   models/            .vox: cylinder, half_tube, cube, piston, lobe (gerados por tools/make_models.py)
   shaders/           lit.vs e lit.fs: luz direcional simples sobre a cor do voxel
@@ -166,6 +167,16 @@ escape) e os de `gas.rs` (regras).
 O som sintetizado (módulo `audio/`: pulsos de disparo seguindo o plano de ignição e o RPM real, em
 8 bits) existiu nos commits `fc913c7` e `60bff68`; foi removido por enquanto e dá para recuperá-lo dali.
 No WSL ele precisava do pacote `libpulse0`.
+
+## Desempenho da vista 3D
+
+O carregador de `.vox` do raylib gera 2 triângulos para cada face exposta de cada voxel. `voxel_mesh.rs`
+junta as faces vizinhas do mesmo plano e da mesma cor (*greedy meshing*): os 7 modelos passaram de
+22224 para 4492 triângulos (de 832 para 84 no cilindro, de 9488 para 1616 no rotor). Os testes conferem
+que a malha cobre exatamente as faces expostas, com a mesma cor, de frente para fora, e que a contagem
+de faces do leitor bate com o que o raylib gerava. Medido em release: sem GPU (`llvmpipe`) o desenho do
+inline 4 foi de 12,9 para 2,9 ms e o do W16 de 46 para 9,5 ms (59 FPS nos dois); com a GPU (`D3D12`),
+0,8 e 2,6 ms. No WSL a GPU só é usada com `GALLIUM_DRIVER=d3d12`.
 
 ## Parâmetros
 
