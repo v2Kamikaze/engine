@@ -8,6 +8,7 @@
 //! Linha de comando (opcional): `cargo run -- [line|v|vr|w|rotary] [cilindros ou rotores]`.
 
 pub mod assembly;
+pub mod data;
 pub mod ecs;
 pub mod ecu;
 pub mod engines;

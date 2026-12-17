@@ -169,7 +169,7 @@ pub struct Valve {
 
 // ---------- Gás (partículas) ----------
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum GasKind {
     /// Mistura fresca (entrou pela admissão).
     Fresh,

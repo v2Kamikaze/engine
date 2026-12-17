@@ -1,0 +1,28 @@
+# Virabrequim dos V a 90 graus: fase (graus) de cada moente e volta do ciclo (0 ou 1) de cada
+# cilindro. As voltas foram achadas testando todas as combinações e ficando com uma que cumpre os
+# intervalos das fontes (V2 tem 2 soluções, V6 tem 2, a outra é o espelho, e V8 tem 8). Os testes de
+# `engines/v_engine` conferem os intervalos.
+name = "V"
+# ângulo entre as bancadas
+angle_deg = 90.0
+
+[[firing]]
+cylinders = 2
+pin_phases_deg = [0.0]
+turns = [0, 1]
+basis = "reference"
+source = "Wikipedia, V-twin: um moente só, dispara a 270 e 450 graus"
+
+[[firing]]
+cylinders = 6
+pin_phases_deg = [0.0, 120.0, 240.0]
+turns = [0, 0, 1, 1, 0, 0]
+basis = "reference"
+source = "Wikipedia, Firing order: três moentes a 120 graus, compartilhados; dispara a 90/150 graus"
+
+[[firing]]
+cylinders = 8
+pin_phases_deg = [0.0, 90.0, 270.0, 180.0]
+turns = [0, 0, 1, 1, 0, 1, 0, 0]
+basis = "reference"
+source = "Wikipedia, Crossplane: dispara a cada 90 graus, com 180-90-180-270 dentro de cada bancada; as fases dos moentes e a ordem exata são do modelo"

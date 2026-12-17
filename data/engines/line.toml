@@ -1,0 +1,39 @@
+# Ordem de ignição dos motores em linha. Cilindros numerados a partir de 0, da frente para trás.
+# `basis`: "reference" (coincide com o que uma fonte publica) ou "model" (escolha do modelo).
+name = "inline"
+
+[[firing]]
+cylinders = 1
+order = [0]
+basis = "reference"
+source = "trivial: um cilindro só"
+
+[[firing]]
+cylinders = 2
+order = [0, 1]
+basis = "reference"
+source = "Wikipedia, Firing order: só diz que existem as versões uniforme (manivelas a 180 graus) e irregular; aqui está a uniforme, 1-2 a 360 graus"
+
+[[firing]]
+cylinders = 3
+order = [0, 1, 2]
+basis = "reference"
+source = "Wikipedia, Firing order"
+
+[[firing]]
+cylinders = 4
+order = [0, 2, 3, 1]
+basis = "reference"
+source = "Wikipedia, Firing order"
+
+[[firing]]
+cylinders = 5
+order = [0, 1, 3, 4, 2]
+basis = "reference"
+source = "Wikipedia, Firing order"
+
+[[firing]]
+cylinders = 6
+order = [0, 4, 2, 5, 1, 3]
+basis = "reference"
+source = "Wikipedia, Firing order"

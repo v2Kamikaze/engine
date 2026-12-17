@@ -4,19 +4,26 @@ use crate::{
     assembly::{
         AssemblyLineBuilder, BlocksStation, BuildError, CrankshaftStation, CylindersStation, Domain, ParamSpec, Params, PistonsStation,
     },
+    data::EngineTable,
     ecu::firing::FiringSpec,
     parts::{BlockSpec, Geometry},
 };
 
 /// O que todo motor de pistão e biela declara: quais contagens de cilindros existem e como cada uma
 /// dispara. A ignição é do motor, então cada um responde à sua maneira: uns dão a ordem publicada
-/// (`FiringSpec::Order`) e outros o virabrequim (`FiringSpec::Crank`).
+/// (`FiringSpec::Order`) e outros o virabrequim (`FiringSpec::Crank`). Os números ficam em
+/// `data/engines/`, com a fonte ao lado.
 pub trait Reciprocating {
     /// Contagens de cilindros aceitas (e a padrão).
     const CYLINDERS: ParamSpec;
 
+    /// A tabela de dados do motor (ignição e ângulos).
+    fn table() -> Result<EngineTable, BuildError>;
+
     /// Ignição de um motor de `cylinders` cilindros. Só é chamada com contagens de `CYLINDERS`.
-    fn firing_spec(cylinders: usize) -> FiringSpec;
+    fn firing_spec(cylinders: usize) -> Result<FiringSpec, BuildError> {
+        Self::table()?.firing_spec(cylinders)
+    }
 }
 
 /// Número de cilindros: só as contagens que existiram (`values`, em ordem crescente).

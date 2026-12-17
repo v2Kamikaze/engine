@@ -6,15 +6,16 @@
 //! Tudo o que se usa de fora está reexportado aqui: `use crate::ecs::{Frame, Cycle, kinematics}`.
 
 mod components;
+#[cfg(test)]
+mod tests;
 mod systems;
 mod wankel;
 
 pub use components::*;
 pub use systems::kinematics::{self, bump};
-pub use systems::particles::{self, Rng};
+pub use systems::gas;
+pub use systems::rng::Rng;
 pub use systems::rotary::geometry_angle;
-pub use systems::rotary_gas;
 pub use wankel::{
-    Chamber, RotaryGas, RotorShape, WankelRotor, CHAMBER_SPAN_DEG, EXHAUST_PORT_DEG, FIXED_GEAR_R, FIXED_GEAR_TEETH, GEOMETRY_OFFSET_DEG,
-    INTAKE_PORT_DEG, PLUG_DEGS, ROTOR_GEAR_R, ROTOR_GEAR_TEETH, SPARK_DEG,
+    Chamber, Gears, Ports, RotaryGas, RotorShape, WankelRotor, CHAMBER_SPAN_DEG, GEOMETRY_OFFSET_DEG,
 };

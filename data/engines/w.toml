@@ -1,0 +1,27 @@
+# Ordem de ignição dos W (dois blocos VR numa árvore só). As fontes dizem que os moentes são
+# divididos ou deslocados para uniformizar a ignição, mas não dão a ordem nem o ângulo; a divisão que
+# sai daqui (até 18 graus entre os dois cilindros de um moente no W8, 12 no W12, nenhuma no W16) não
+# foi conferida.
+name = "W"
+
+[[firing]]
+cylinders = 8
+order = [0, 4, 1, 5, 2, 6, 3, 7]
+basis = "model"
+source = "model: ordem uniforme escolhida pelo modelo"
+# ângulo entre os dois blocos VR
+angle_deg = 72.0
+
+[[firing]]
+cylinders = 12
+order = [0, 6, 1, 7, 2, 8, 3, 9, 4, 10, 5, 11]
+basis = "model"
+source = "model: ordem uniforme escolhida pelo modelo"
+angle_deg = 72.0
+
+[[firing]]
+cylinders = 16
+order = [0, 1, 8, 9, 2, 3, 10, 11, 4, 5, 12, 13, 6, 7, 14, 15]
+basis = "model"
+source = "model: ordem uniforme escolhida pelo modelo"
+angle_deg = 90.0

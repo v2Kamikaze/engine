@@ -35,4 +35,6 @@ pub use vr_engine::{vr_engine, SharedVrHead, VrEngine};
 pub use w_engine::{w_engine, WEngine};
 
 #[cfg(test)]
+mod gas_tests;
+#[cfg(test)]
 mod tests;

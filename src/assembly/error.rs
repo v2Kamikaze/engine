@@ -10,6 +10,8 @@ pub enum BuildError {
     MissingProduct { station: &'static str, product: Product },
     /// O design pediu um motor que não existe no registro.
     UnknownDesign(String),
+    /// Um arquivo de dados (`data/`) não pôde ser lido ou não tem o motor pedido.
+    Data(String),
 }
 
 impl BuildError {
@@ -30,6 +32,7 @@ impl fmt::Display for BuildError {
                 write!(f, "station '{station}' needs {product:?}, which no earlier station builds")
             }
             BuildError::UnknownDesign(id) => write!(f, "unknown engine: {id}"),
+            BuildError::Data(msg) => write!(f, "engine data: {msg}"),
         }
     }
 }

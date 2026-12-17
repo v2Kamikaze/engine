@@ -1,7 +1,7 @@
 use super::design::RotaryEngine;
 use crate::{
     assembly::{AssemblyLine, BuildError, CylinderSlot, EccentricShaftStation, RotorsStation},
-    ecs::RotorShape,
+    data::RotorData,
     ecu::Cycle,
     ecu::firing::{Basis, FiringSpec},
 };
@@ -15,6 +15,7 @@ const ROTOR_SPACING: f32 = 110.0;
 /// Monta um rotativo de `rotors` rotores: `rotary_engine(2)`.
 pub fn rotary_engine(rotors: usize) -> Result<AssemblyLine, BuildError> {
     RotaryEngine::ROTORS.check("rotary", rotors as i32)?;
+    let shape = RotorData::mazda_13b()?.shape;
     // cada rotor tem 3 câmaras (a planta); câmara `f` do rotor `r` é a posição `3r + f`
     let slots = (0..rotors).flat_map(|r| (0..3).map(move |_| CylinderSlot::new(r, 0, 90.0))).collect();
     // as excêntricas ficam igualmente espaçadas no eixo; as 3 câmaras de um rotor estão a 0, 1 e
@@ -27,6 +28,6 @@ pub fn rotary_engine(rotors: usize) -> Result<AssemblyLine, BuildError> {
         .slots(slots)
         .firing(FiringSpec::crank(phases, turns, Basis::Model))
         .bottom_end(EccentricShaftStation::new(SHAFT_RISE))
-        .bottom_end(RotorsStation::new(RotorShape::MAZDA, ROTOR_SPACING))
+        .bottom_end(RotorsStation::new(shape, ROTOR_SPACING))
         .build()
 }

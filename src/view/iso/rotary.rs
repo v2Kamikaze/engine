@@ -80,12 +80,12 @@ fn ports<D: RaylibDraw3D>(p: &mut Painter<D>, r: &RotorView, spark: bool) {
         (at, (at - r.origin).normalize())
     };
     let depth = s.width * 0.5;
-    for (deg, color) in [(INTAKE_PORT_DEG, INTAKE), (EXHAUST_PORT_DEG, EXHAUST)] {
+    for (deg, color) in [(s.ports.intake_deg, INTAKE), (s.ports.exhaust_deg, EXHAUST)] {
         let (at, dir) = out(deg);
         p.bar(Part::Cube, to3d(at + dir * HOUSING_WALL, r.z), to3d(at + dir * (HOUSING_WALL + PORT_LENGTH), r.z), 22.0, depth, color);
     }
     // duas velas, uma em cada ponta do rotor
-    for deg in PLUG_DEGS {
+    for deg in s.ports.plug_degs {
         let (at, dir) = out(deg);
         for dz in [-s.width * 0.25, s.width * 0.25] {
             p.bar(Part::Cylinder, to3d(at + dir * (HOUSING_WALL * 0.5), r.z + dz), to3d(at + dir * (HOUSING_WALL + 20.0), r.z + dz), 8.0, 8.0, PISTON);
@@ -135,7 +135,7 @@ fn rotor<D: RaylibDraw3D>(p: &mut Painter<D>, r: &RotorView) {
     p.axle(Part::Cylinder, r.center, (r.z - s.width / 2.0 + 2.0, r.z + s.width / 2.0 - 2.0), 74.0, PISTON);
     for dz in [-1.0, 1.0] {
         let z = r.z + dz * (s.width / 2.0 + GAP + END_PLATE / 2.0);
-        p.axle(Part::Cylinder, r.origin, (z - 3.0, z + 3.0), FIXED_GEAR_R * 2.0 + 6.0, GREY);
+        p.axle(Part::Cylinder, r.origin, (z - 3.0, z + 3.0), s.gears.fixed_r * 2.0 + 6.0, GREY);
     }
     // vedações dos apexes, de ponta a ponta do rotor
     for j in 0..3 {

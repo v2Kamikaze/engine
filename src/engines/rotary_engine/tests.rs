@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
-    ecs::{kinematics, Chamber, RotorShape, WankelRotor},
+    data::RotorData,
+    ecs::{kinematics, Chamber, WankelRotor},
     ecu::firing::assert_one_at_a_time,
 };
 use hecs::{Entity, World};
@@ -70,7 +71,7 @@ fn chamber_fires_at_the_waist() {
 /// em todo o giro.
 #[test]
 fn rotor_stays_inside_the_housing() {
-    let shape = RotorShape::MAZDA;
+    let shape = RotorData::mazda_13b().unwrap().shape;
     let housing = shape.housing_outline(2880);
     let inside = |p: Vector2| {
         let mut c = false;
@@ -101,7 +102,7 @@ fn rotor_stays_inside_the_housing() {
 /// Cada apex fica sobre a carcaça (é o que a vedação toca).
 #[test]
 fn apexes_ride_on_the_housing() {
-    let shape = RotorShape::MAZDA;
+    let shape = RotorData::mazda_13b().unwrap().shape;
     for deg in (0..1080).step_by(37) {
         let theta = (deg as f32).to_radians();
         let center = Vector2::new(theta.cos(), theta.sin()) * shape.e;

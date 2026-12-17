@@ -6,6 +6,8 @@ edition = "2024"
 [dependencies]
 hecs = "0.11.4"
 raylib = "6.0.0"
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
 
 # Dependências otimizadas (inclui o raylib, em C): sem isso o `cargo run` fica várias vezes mais lento.
 [profile.dev.package."*"]

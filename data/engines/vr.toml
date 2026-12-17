@@ -1,0 +1,17 @@
+# Ordem de ignição dos VR. A página consultada não diz como os cilindros são numerados, então a
+# numeração (alternando as colunas) é nossa.
+name = "VR"
+# ângulo entre as duas colunas de um bloco
+angle_deg = 15.0
+
+[[firing]]
+cylinders = 5
+order = [0, 1, 3, 4, 2]
+basis = "model"
+source = "model: o VR5 não tem ordem nas fontes"
+
+[[firing]]
+cylinders = 6
+order = [0, 4, 2, 5, 1, 3]
+basis = "reference"
+source = "Wikipedia, Firing order: 1-5-3-6-2-4, intervalo de 120 graus; a numeração dos cilindros não foi conferida contra a ordem"

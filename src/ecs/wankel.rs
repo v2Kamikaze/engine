@@ -7,14 +7,14 @@
 //! `R·e^{iu} + e·e^{3iu}`. O apex `j` está na carcaça no parâmetro `u = α + 120°·j`, com `α`
 //! o ângulo do rotor. Cada face do rotor é um arco que sai do plano entre dois apexes.
 //!
-//! O que é fonte: Mazda 13B tem `R = 105 mm`, `e = 15 mm`, largura de rotor de 80 mm, a
-//! engrenagem 3:1 e um disparo por volta do eixo por rotor (Wikipedia, "Wankel engine" e
-//! "Mazda Wankel engine"). A flecha do arco da face (`sagitta`) é escolha nossa: um valor que
-//! deixa o rotor dentro da carcaça com folga (o teste confere).
+//! De onde vem cada medida (fonte, escolha do modelo ou memória) está em `data/rotors/`, ao lado do
+//! número. A engrenagem 3:1 e um disparo por volta do eixo por rotor são da Wikipedia, "Wankel
+//! engine" e "Mazda Wankel engine".
 
 use crate::{ecs::GasKind, ecu::Cycle};
 use hecs::Entity;
 use raylib::prelude::Vector2;
+use serde::Deserialize;
 use std::f32::consts::TAU;
 
 /// Soma ao ângulo do eixo para o ciclo de cada câmara (ver `Chamber`) coincidir com a geometria:
@@ -22,28 +22,32 @@ use std::f32::consts::TAU;
 /// carcaça em que está a vela. Conferido em `chamber_fires_at_the_waist`.
 pub const GEOMETRY_OFFSET_DEG: f64 = 270.0;
 
-/// Onde ficam as portas e a vela na carcaça, como o ângulo do ponto da carcaça (o `u` da
-/// epitrocoide, em graus). O estreitamento de onde a admissão recomeça está em -90°, e a vela
-/// (onde a câmara dispara) em +90°. As portas ficam 45° e 135° antes e depois do estreitamento: a
-/// admissão fica aberta durante todo o tempo de admissão, e o escape durante o escape (as
-/// duas abrem juntas por pouco, como numa sobreposição de portas). Escolha do modelo.
-pub const INTAKE_PORT_DEG: f32 = -45.0;
-pub const EXHAUST_PORT_DEG: f32 = -135.0;
-pub const SPARK_DEG: f32 = 90.0;
-/// As duas velas, uma de cada lado (a dianteira e a traseira), na carcaça. Duas velas por rotor é o
-/// que me lembro do 13B; não conferi a fonte nesta sessão.
-pub const PLUG_DEGS: [f32; 2] = [SPARK_DEG - 10.0, SPARK_DEG + 10.0];
-/// Engrenagens que fazem o rotor girar 1/3 do eixo: a interna do rotor (raio primitivo 45, 30 dentes)
-/// engrena na fixa da carcaça (raio 30, 20 dentes). A diferença dos raios é a excentricidade, 15.
-pub const ROTOR_GEAR_R: f32 = 45.0;
-pub const FIXED_GEAR_R: f32 = 30.0;
-pub const ROTOR_GEAR_TEETH: usize = 30;
-pub const FIXED_GEAR_TEETH: usize = 20;
 /// Quanto da carcaça uma câmara cobre (entre dois apexes), em graus do parâmetro `u`.
 pub const CHAMBER_SPAN_DEG: f32 = 120.0;
 
-/// Forma de um rotor e da sua carcaça.
-#[derive(Clone, Copy, Debug)]
+/// Onde ficam as portas e as velas na carcaça, como o ângulo do ponto da carcaça (o `u` da
+/// epitrocoide, em graus). O estreitamento de onde a admissão recomeça está em -90° e a vela
+/// principal (onde a câmara dispara) em +90°.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Ports {
+    pub intake_deg: f32,
+    pub exhaust_deg: f32,
+    pub plug_degs: [f32; 2],
+}
+
+/// Engrenagens que fazem o rotor girar 1/3 do eixo: a interna do rotor engrena na fixa da carcaça;
+/// a diferença dos raios primitivos é a excentricidade.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Gears {
+    pub rotor_r: f32,
+    pub fixed_r: f32,
+    pub rotor_teeth: usize,
+    pub fixed_teeth: usize,
+}
+
+/// Forma de um rotor e da sua carcaça, com as portas, as velas e as engrenagens. Os números vêm de
+/// `data/rotors/` (ver `data::RotorData`).
+#[derive(Clone, Copy, Debug, Deserialize)]
 pub struct RotorShape {
     /// Raio gerador: do centro do rotor a cada apex.
     pub r: f32,
@@ -53,12 +57,11 @@ pub struct RotorShape {
     pub sagitta: f32,
     /// Largura do rotor (ao longo do eixo).
     pub width: f32,
+    pub ports: Ports,
+    pub gears: Gears,
 }
 
 impl RotorShape {
-    /// As medidas do Mazda 13B.
-    pub const MAZDA: Self = Self { r: 105.0, e: 15.0, sagitta: 16.0, width: 80.0 };
-
     /// Ponto da carcaça, relativo ao eixo, no parâmetro `u`.
     pub fn housing_point(&self, u: f32) -> Vector2 {
         Vector2::new(self.r * u.cos() + self.e * (3.0 * u).cos(), self.r * u.sin() + self.e * (3.0 * u).sin())

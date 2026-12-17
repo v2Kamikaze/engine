@@ -1,3 +1,4 @@
+use crate::engines::common::Reciprocating;
 use crate::parts::Geometry;
 use super::*;
 use crate::ecu::firing::assert_one_at_a_time;
@@ -13,6 +14,6 @@ fn vr6_is_even_without_splitting() {
 
 #[test]
 fn columns_alternate() {
-    let angles: Vec<f32> = VrEngine::block_slots(0.0, 0, 4).iter().map(|s| s.angle_deg).collect();
+    let angles: Vec<f32> = VrEngine::block_slots(0.0, 0, 4, VrEngine::table().unwrap().type_angle_deg().unwrap()).iter().map(|s| s.angle_deg).collect();
     assert_eq!(angles, vec![-7.5, 7.5, -7.5, 7.5]);
 }

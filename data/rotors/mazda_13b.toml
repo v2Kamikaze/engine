@@ -1,0 +1,37 @@
+# Rotor e carcaça do Mazda 13B. Unidades: mm e graus. A tabela [provenance] diz de onde vem cada
+# número: "source: ..." (fonte consultada), "model: ..." (escolha do modelo) ou "memory: ..." (de
+# memória, não conferido). Um teste exige uma entrada para cada número.
+name = "Mazda 13B"
+
+[shape]
+r = 105.0
+e = 15.0
+sagitta = 16.0
+width = 80.0
+
+# Posições na carcaça, como o ângulo `u` da epitrocoide. O estreitamento de onde a admissão
+# recomeça está em -90 e a vela principal (onde a câmara dispara) em +90.
+[shape.ports]
+intake_deg = -45.0
+exhaust_deg = -135.0
+plug_degs = [80.0, 100.0]
+
+# Engrenagem interna do rotor engrenada na fixa da carcaça: a diferença dos raios é `e`.
+[shape.gears]
+rotor_r = 45.0
+fixed_r = 30.0
+rotor_teeth = 30
+fixed_teeth = 20
+
+[provenance]
+"shape.r" = "source: Wikipedia, Mazda Wankel engine (13B)"
+"shape.e" = "source: Wikipedia, Mazda Wankel engine (13B)"
+"shape.width" = "source: Wikipedia, Mazda Wankel engine (13B)"
+"shape.sagitta" = "model: flecha da face que deixa o rotor dentro da carcaça com folga (teste rotor_stays_inside_the_housing)"
+"shape.ports.intake_deg" = "model: aberta durante todo o tempo de admissão"
+"shape.ports.exhaust_deg" = "model: aberta durante todo o tempo de escape"
+"shape.ports.plug_degs" = "memory: duas velas por rotor, não conferido na fonte"
+"shape.gears.rotor_r" = "memory: não conferido; consistente com e = 15 e relação 3:1"
+"shape.gears.fixed_r" = "memory: não conferido; consistente com e = 15 e relação 3:1"
+"shape.gears.rotor_teeth" = "memory: não conferido; 30/20 dentes dá a relação 3:2 entre as engrenagens"
+"shape.gears.fixed_teeth" = "memory: não conferido; 30/20 dentes dá a relação 3:2 entre as engrenagens"

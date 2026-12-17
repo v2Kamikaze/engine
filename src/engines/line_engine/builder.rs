@@ -11,6 +11,6 @@ pub fn line_engine(cylinders: usize, geometry: Geometry) -> Result<AssemblyLine,
     let name = if cylinders == 1 { "single".to_string() } else { format!("inline {cylinders}") };
     let line = AssemblyLine::builder(name)
         .slots((0..cylinders).map(|k| CylinderSlot::new(k, 0, 0.0)).collect())
-        .firing(LineEngine::firing_spec(cylinders));
+        .firing(LineEngine::firing_spec(cylinders)?);
     reciprocating_bottom_end(line, geometry, PIN_SPACING).top_end(HeadStation::new(Direct2ValveHead::standard())).build()
 }

@@ -22,7 +22,12 @@ src/
     revs.rs            RPM: marcha lenta, corte na linha vermelha, RPM da animação
   ecs/               núcleo ECS, sem conhecer tipos de motor
     components.rs      dados puros: Frame, CrankPin, Cylinder, CamLobe, Valve, Engine, PartOf...
-    systems/           kinematics (giro, biela, fase, comandos, válvulas) e particles (gás)
+    systems/           kinematics (giro, biela, fase, comandos, válvulas) e o gás:
+      gas.rs             regras comuns do gás (estados, limite, entrada) e o trait ChamberSpace
+      piston_gas.rs      o gás do cilindro (uma implementação de ChamberSpace)
+      rotary_gas.rs      o gás da câmara do rotativo (a outra)
+      rng.rs             gerador pseudoaleatório
+  data/              leitura dos arquivos de dados (engines.rs, rotors.rs)
   parts/             peças que mais de um motor usa (Spec + spawn)
     geometry.rs        Geometry (builder): diâmetro, curso, biela, folga
     block.rs crank.rs cylinder.rs piston.rs
@@ -136,7 +141,25 @@ com uma fonte consultada, e `Model` quando é escolha do modelo. A interface mos
 | W8, W12, W16 | ordens uniformes, moente dividido onde precisa | `Model` (as fontes só dizem que os moentes são divididos ou deslocados) |
 
 Os testes de cada motor conferem esses intervalos. Para o V2, o V6 e o V8 há poucas soluções de
-voltas do ciclo que cumprem os intervalos (2, 2 e 8), e uma delas está em `firing_spec`.
+voltas do ciclo que cumprem os intervalos (2, 2 e 8), e uma delas está em `data/engines/v.toml`.
+
+## Dados dos motores
+
+Os números de ignição e os ângulos ficam em `data/engines/*.toml` (em linha, V, VR e W) e os do rotor
+em `data/rotors/*.toml`, embutidos no binário com `include_str!`; `src/data/` os lê (`serde` + `toml`).
+Cada entrada de ignição traz `basis` e `source`, e os testes de `src/data/tests.rs` exigem que a fonte
+diga `model:` exatamente quando `basis = "model"`, que as contagens do arquivo sejam as do motor e que
+cada número do rotor tenha proveniência. Para um motor ou contagem novos, acrescente a entrada no TOML
+(com a fonte) e a contagem em `CYLINDERS`.
+
+## Gás
+
+`ecs/systems/gas.rs` tem as regras que valem para qualquer câmara (a mistura fresca queima na
+expansão, o queimado vira "gasto" no escape, as sobras somem na admissão, limite por câmara e entrada
+por pulsos). O que depende da forma da câmara é um `ChamberSpace`: `PistonSpace` (cilindro) e
+`RotarySpace` (rotor). Um tipo novo de câmara implementa o trait e entra em `gas::step`.
+Testes: `engines/gas_tests.rs` (limites, ausência de mistura fresca na expansão, esvaziamento no
+escape) e os de `gas.rs` (regras).
 
 ## Parâmetros
 
@@ -199,9 +222,10 @@ usa as próprias estações e componentes (`engines/rotary_engine`).
   `Chamber` por face). `AssemblyLine::units("rotor", n)` troca "cylinders" por "rotors" no título.
 * **Geometria** (`ecs/wankel.rs`, `RotorShape`): o centro do rotor anda num círculo de raio `e` em
   volta do eixo e o rotor gira 1/3 do eixo; os apexes ficam na carcaça `R·e^{iu} + e·e^{3iu}`.
-  Medidas do 13B: `R = 105`, `e = 15`, largura 80 (fonte: Wikipedia, "Wankel engine"/"Mazda Wankel
-  engine"). A flecha do arco das faces (16) é escolha nossa, e um teste confere que o rotor nunca
-  atravessa a carcaça (folga mínima medida: 1,77 mm).
+  Os números (`R = 105`, `e = 15`, largura 80, a flecha das faces, portas, velas e engrenagens) estão
+  em `data/rotors/mazda_13b.toml`, cada um com a proveniência (`source:`, `model:` ou `memory:`); um
+  teste exige uma proveniência para cada número. Um teste confere que o rotor nunca atravessa a
+  carcaça (folga mínima medida: 1,77 mm).
 * **Ciclo:** `Cycle::Rotary` dura 1080° de eixo (uma volta do rotor), com 4 tempos de 270°. Cada
   rotor dispara uma vez por volta do eixo; as excêntricas ficam a `360° / rotores`. O disparo cai
   quando o meio da face passa pelo estreitamento da carcaça (teste `chamber_fires_at_the_waist`).
@@ -213,7 +237,7 @@ usa as próprias estações e componentes (`engines/rotary_engine`).
   `view/combustion.rs`). O fundo da câmara é uma placa no lado do rotor oposto à câmera, para o gás
   aparecer na frente dela de qualquer ângulo. Detalhes: rebaixo de combustão em cada face, vedações
   dos apexes, engrenagem fixa da carcaça (raio 30, 20 dentes) e duas velas por rotor (de memória; não
-  conferi a fonte). Portas de admissão e escape (a -45° e -135° na carcaça), vela (+90°), clarão da
+  conferi a fonte). Portas de admissão e escape (a -45° e -135° na carcaça, em `shape.ports`), vela (+90°), clarão da
   ignição (40° de eixo depois do disparo) e gás (`RotaryGas`, em coordenadas da câmara: `s` de apex a
   apex e `t` da carcaça à face). A posição das portas é escolha do modelo, não de fonte.
 
