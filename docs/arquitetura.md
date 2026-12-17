@@ -28,7 +28,6 @@ src/
       rotary_gas.rs      o gás da câmara do rotativo (a outra)
       rng.rs             gerador pseudoaleatório
   data/              leitura dos arquivos de dados (engines.rs, rotors.rs)
-  audio/             som do motor: synth.rs (síntese, sem raylib) e output.rs (stream do raylib)
   parts/             peças que mais de um motor usa (Spec + spawn)
     geometry.rs        Geometry (builder): diâmetro, curso, biela, folga
     block.rs crank.rs cylinder.rs piston.rs
@@ -162,24 +161,11 @@ por pulsos). O que depende da forma da câmara é um `ChamberSpace`: `PistonSpac
 Testes: `engines/gas_tests.rs` (limites, ausência de mistura fresca na expansão, esvaziamento no
 escape) e os de `gas.rs` (regras).
 
-## Som
+## Som removido
 
-`audio/synth.rs` sintetiza o som a partir do plano de ignição e do RPM **real** (o da animação é
-comprimido e não serve para o som). É um som de 8 bits: cada disparo de `FiringPlan::fire_deg` solta
-um baque grave (onda quadrada cuja frequência cai rápido, com um pouco de ruído), a soma passa por um
-filtro passa-baixa de dois polos e depois é reduzida a 16 degraus de amplitude, com a amostra repetida
-4 vezes (taxa efetiva de 11 kHz). A frequência de disparo é `RPM / 60 × disparos por volta` e sobe com
-o giro; motores de ignição irregular soam irregulares. O volume sobe com o giro e cai com o número de
-baques que soam juntos, para não saturar. O timbre vem do ciclo (`Timbre::PISTON` e `Timbre::ROTARY`);
-as frequências, o decaimento e a resolução são escolhas do modelo, não medidas.
-`audio/output.rs` alimenta um stream do raylib (blocos de 2048 amostras, 44,1 kHz, mono); sem placa
-de som o programa avisa (`sem som`) e segue mudo. No WSL é preciso o pacote `libpulse0` (o raylib fala
-com o servidor de som do WSLg por ele). Tecla `M` liga e desliga; a pausa silencia.
-Os testes (`audio/tests.rs`) conferem a contagem de disparos por RPM em 5 motores, que o tom é o da
-frequência de disparo e sobe com o RPM, que a saída é de 8 bits (degraus e repetição), grave (mais
-energia abaixo de 600 Hz que acima de 1,5 kHz), sem saturar e sem ficar mudo, e que o RPM sobe em
-rampa dentro do bloco. Eles não conferem como o som **soa**; `levels_report` (teste ignorado) imprime
-os níveis para ajustar o ganho.
+O som sintetizado (módulo `audio/`: pulsos de disparo seguindo o plano de ignição e o RPM real, em
+8 bits) existiu nos commits `fc913c7` e `60bff68`; foi removido por enquanto e dá para recuperá-lo dali.
+No WSL ele precisava do pacote `libpulse0`.
 
 ## Parâmetros
 
