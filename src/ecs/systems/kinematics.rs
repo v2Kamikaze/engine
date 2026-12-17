@@ -23,6 +23,8 @@ pub fn step(world: &mut World, dt: f32) {
     crank_pins(world);
     pistons(world);
     cycle(world);
+    super::rotary::rotors(world);
+    super::rotary::chambers(world);
     cam_lobes(world);
     valves(world);
 }

@@ -57,6 +57,7 @@ pub fn bounds(world: &World) -> impl Iterator<Item = Vector3> {
             }
         }
     }
+    points.extend(super::rotary::bounds(world));
     points.into_iter()
 }
 
@@ -74,6 +75,7 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
         s.1 = s.1.max(c.z);
     }
 
+    super::rotary::draw(world, p);
     cylinders(world, p, &walls);
     pistons_and_rods(world, p);
     heads_and_valves(world, p, &heads, &kinds);

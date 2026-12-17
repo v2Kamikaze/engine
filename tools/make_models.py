@@ -65,7 +65,98 @@ def lobe():
     return m
 
 
+# ---- rotativo: mesmas fórmulas de src/ecs/wankel.rs (13B: R 105, e 15, flecha 16) ----
+R, E, SAGITTA = 105.0, 15.0, 16.0
+UNIT = 3.0  # unidades do mundo por voxel nos modelos do rotativo
+
+
+def rotor_outline(n=64):
+    """Contorno do rotor com o apex 0 para +y e o centro do rotor na origem."""
+    import math
+    pts = []
+    for k in range(3):
+        a0, a1 = math.pi / 2 + 2 * math.pi / 3 * k, math.pi / 2 + 2 * math.pi / 3 * (k + 1)
+        A, B = (R * math.cos(a0), R * math.sin(a0)), (R * math.cos(a1), R * math.sin(a1))
+        mid = ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)
+        am = (a0 + a1) / 2
+        out = (math.cos(am), math.sin(am))
+        chord = math.hypot(B[0] - A[0], B[1] - A[1])
+        r = (chord * chord / 4 + SAGITTA ** 2) / (2 * SAGITTA)
+        c = (mid[0] + out[0] * (SAGITTA - r), mid[1] + out[1] * (SAGITTA - r))
+        g0, g1 = math.atan2(A[1] - c[1], A[0] - c[0]), math.atan2(B[1] - c[1], B[0] - c[0])
+        d = (g1 - g0 + math.pi) % (2 * math.pi) - math.pi
+        pts += [(c[0] + r * math.cos(g0 + d * i / n), c[1] + r * math.sin(g0 + d * i / n)) for i in range(n)]
+    return pts
+
+
+def inside_polygon(x, y, poly):
+    c = False
+    for i in range(len(poly)):
+        (ax, ay), (bx, by) = poly[i], poly[(i + 1) % len(poly)]
+        if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
+            c = not c
+    return c
+
+
+def rotor():
+    """Rotor: perfil no plano (x, z do voxel) com o apex 0 para +z, furo da engrenagem interna (raio 47) no
+    centro e um rebaixo de combustão no meio de cada face, 4 voxels de espessura (o rebaixo deixa
+    1 voxel de borda em cada ponta)."""
+    import math
+    poly = rotor_outline()
+    shrunk = [(x * (1 - 8.0 / math.hypot(x, y)), y * (1 - 8.0 / math.hypot(x, y))) for x, y in poly]
+    sx, sz, cx, cz = 64, 60, 32, 23  # o centro do rotor fica no voxel (cx, cz)
+    m = Model(sx, 4, sz)
+    for x in range(sx):
+        for z in range(sz):
+            wx, wy = (x + 0.5 - cx) * UNIT, (z + 0.5 - cz) * UNIT
+            r = math.hypot(wx, wy)
+            if not inside_polygon(wx, wy, poly) or r <= 47.0:
+                continue
+            # o meio de cada face está a 60, 180 e 300 graus
+            ang = math.degrees(math.atan2(wy, wx)) % 360
+            near_mid = min(abs((ang - mid + 180) % 360 - 180) for mid in (90 + 60, 90 + 180, 90 + 300))
+            pocket = near_mid < 24 and not inside_polygon(wx, wy, shrunk)
+            for y in range(4):
+                if pocket and y in (1, 2):
+                    continue
+                m.set(x, y, z, 3 if r < 54.0 else (1 if y in (0, 3) else 2))
+    return m
+
+
+def housing():
+    """Carcaça: anel de 9 de parede em volta da epitrocoide (R e^{iu} + e e^{3iu}), simétrico em volta do centro."""
+    import math
+    table = []
+    for i in range(4096):
+        u = 2 * math.pi * i / 4096
+        px, py = R * math.cos(u) + E * math.cos(3 * u), R * math.sin(u) + E * math.sin(3 * u)
+        table.append((math.atan2(py, px), math.hypot(px, py)))
+    table.sort()
+
+    def radius_at(phi):
+        lo, hi = 0, len(table) - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if table[mid][0] <= phi:
+                lo = mid
+            else:
+                hi = mid
+        return table[lo][1] if abs(table[lo][0] - phi) < abs(table[hi][0] - phi) else table[hi][1]
+
+    sx, sz = 86, 66
+    m = Model(sx, 4, sz)
+    for x in range(sx):
+        for z in range(sz):
+            wx, wy = (x + 0.5 - sx / 2) * UNIT, (z + 0.5 - sz / 2) * UNIT
+            r, rh = math.hypot(wx, wy), radius_at(math.atan2(wy, wx))
+            if rh <= r <= rh + 9.0:
+                for y in range(4):
+                    m.set(x, y, z, 1 if y in (0, 3) else 2)
+    return m
+
+
 os.makedirs(OUT, exist_ok=True)
-for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe)]:
+for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe), ("rotor", rotor), ("housing", housing)]:
     make().save(os.path.join(OUT, name + ".vox"), PALETTE)
 print("ok")

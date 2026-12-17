@@ -12,7 +12,9 @@ fn all_configs(reg: &Registry) -> Vec<EngineConfig> {
     let mut out = Vec::new();
     for design in reg.designs() {
         let specs = design.params();
-        let cyl: ParamSpec = *specs.iter().find(|s| s.key == "cylinders").unwrap();
+        // o rotativo não tem cilindros: tem testes próprios
+        let Some(cyl) = specs.iter().find(|s| s.key == "cylinders").copied() else { continue };
+        let cyl: ParamSpec = cyl;
         for n in cyl.values() {
             let mut config = reg.default_config(design.id()).unwrap();
             config.params.set("cylinders", n);

@@ -160,18 +160,20 @@ impl Configurator {
 fn timeline(d: &mut RaylibDrawHandle, line: &AssemblyLine) {
     let (px, py, pw, ph) = TIMELINE;
     panel(d, rect(px, py, pw, ph), None);
-    d.draw_text("FIRINGS OVER 720 DEG", px + 10, py + 5, 11, Color::GRAY);
+    let period = line.firing_plan().period_deg as f32;
+    d.draw_text(&format!("FIRINGS OVER {period:.0} DEG"), px + 10, py + 5, 11, Color::GRAY);
     let (x, w, y) = (px + 24, pw - 48, py + ph - 18);
     d.draw_line(x, y, x + w, y, Color::GRAY);
-    for deg in [0, 180, 360, 540, 720] {
-        let tx = x + (w as f32 * deg as f32 / 720.0) as i32;
+    for quarter in 0..=4 {
+        let deg = (period / 4.0 * quarter as f32).round() as i32;
+        let tx = x + (w as f32 * deg as f32 / period) as i32;
         d.draw_line(tx, y - 3, tx, y + 3, Color::GRAY);
         let label = deg.to_string();
         let lw = d.measure_text(&label, 10);
         d.draw_text(&label, tx - lw / 2, y + 5, 10, Color::GRAY);
     }
     for (i, &fire) in line.firing_plan().fire_deg.iter().enumerate() {
-        let mx = x + (w as f32 * (fire / 720.0) as f32) as i32;
+        let mx = x + (w as f32 * (fire as f32 / period)) as i32;
         // os números alternam de altura para não se sobrepor quando os disparos são próximos
         let up = 8 + 10 * (i as i32 % 2);
         d.draw_line(mx, y, mx, y - up, GOLD);

@@ -19,6 +19,8 @@ pub struct FiringPlan {
     pub intervals_deg: Vec<f64>,
     /// Todos os intervalos iguais a `período / N`.
     pub even: bool,
+    /// Duração do ciclo, em graus de eixo (720 nos de 4 tempos, 1080 na câmara do rotativo).
+    pub period_deg: f64,
     pub basis: Basis,
 }
 
@@ -56,6 +58,7 @@ impl FiringPlan {
             order,
             intervals_deg: intervals,
             even,
+            period_deg: period,
             basis,
         }
     }

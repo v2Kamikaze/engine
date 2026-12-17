@@ -90,6 +90,7 @@ fn kind_color(k: ValveKind) -> Color {
 
 /// Ordem de desenho = ordem de camadas.
 pub fn draw(world: &World, d: &mut RaylibDrawHandle, low_w: u32, low_h: u32, rpm: f32) {
+    super::rotary::draw(world, d);
     block_fill(world, d);
     block_walls(world, d);
     crankcases(world, d);

@@ -4,11 +4,15 @@
 mod blocks;
 mod crankshaft;
 mod cylinders;
+mod eccentric_shaft;
 mod head;
 mod pistons;
+mod rotors;
 
 pub use blocks::BlocksStation;
 pub use crankshaft::CrankshaftStation;
 pub use cylinders::CylindersStation;
+pub use eccentric_shaft::EccentricShaftStation;
 pub use head::HeadStation;
 pub use pistons::PistonsStation;
+pub use rotors::RotorsStation;

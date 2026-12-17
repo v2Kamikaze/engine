@@ -6,6 +6,7 @@
 //!   catalog.rs       `registry()`: a lista de motores
 //!   common.rs        parâmetros e geometria que os motores alternativos compartilham
 //!   line_engine/     em linha (inclui o monocilíndrico)
+//!   rotary_engine/   rotativo (Wankel): estações e componentes próprios
 //!   v_engine/        V
 //!   vr_engine/       VR, com o cabeçote compartilhado
 //!   w_engine/        W = dois blocos VR (reaproveita a planta e o cabeçote do VR)
@@ -21,12 +22,14 @@
 mod catalog;
 mod common;
 mod line_engine;
+mod rotary_engine;
 mod v_engine;
 mod vr_engine;
 mod w_engine;
 
 pub use catalog::registry;
 pub use line_engine::{line_engine, LineEngine};
+pub use rotary_engine::{rotary_engine, RotaryEngine};
 pub use v_engine::{v_engine, VEngine};
 pub use vr_engine::{vr_engine, SharedVrHead, VrEngine};
 pub use w_engine::{w_engine, WEngine};

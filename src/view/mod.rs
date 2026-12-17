@@ -5,3 +5,4 @@
 
 pub mod flat;
 pub mod iso;
+pub mod rotary;

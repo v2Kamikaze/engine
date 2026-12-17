@@ -15,6 +15,7 @@ mod camera;
 mod matrix;
 mod painter;
 mod renderer;
+mod rotary;
 mod scene;
 
 pub use renderer::Iso;

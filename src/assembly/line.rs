@@ -16,11 +16,13 @@ pub struct AssemblyLine {
     plan: FiringPlan,
     bottom_end: Vec<Box<dyn Station>>,
     top_end: Vec<Box<dyn Station>>,
+    unit: &'static str,
+    unit_count: usize,
 }
 
 impl AssemblyLine {
     pub fn builder(name: impl Into<String>) -> AssemblyLineBuilder {
-        AssemblyLineBuilder { name: name.into(), cycle: Cycle::FourStroke, slots: Vec::new(), firing: None, bottom_end: Vec::new(), top_end: Vec::new() }
+        AssemblyLineBuilder { name: name.into(), cycle: Cycle::FourStroke, slots: Vec::new(), firing: None, bottom_end: Vec::new(), top_end: Vec::new(), unit: "cylinder", unit_count: None }
     }
 
     pub fn name(&self) -> &str {
@@ -29,6 +31,12 @@ impl AssemblyLine {
 
     pub fn cylinder_count(&self) -> usize {
         self.slots.len()
+    }
+
+    /// Quantas unidades o motor tem, na unidade dele: `4 cylinders`, `2 rotors`.
+    pub fn units_text(&self) -> String {
+        let n = self.unit_count;
+        format!("{n} {}{}", self.unit, if n == 1 { "" } else { "s" })
     }
 
     /// Plano de ignição calculado ao construir a linha (não depende do mundo).
@@ -85,11 +93,20 @@ pub struct AssemblyLineBuilder {
     firing: Option<FiringSpec>,
     bottom_end: Vec<Box<dyn Station>>,
     top_end: Vec<Box<dyn Station>>,
+    unit: &'static str,
+    unit_count: Option<usize>,
 }
 
 impl AssemblyLineBuilder {
     pub fn cycle(mut self, cycle: Cycle) -> Self {
         self.cycle = cycle;
+        self
+    }
+
+    /// O que o motor conta no título (`rotor`, com quantos); o padrão é `cylinder` e o número de câmaras.
+    pub fn units(mut self, unit: &'static str, count: usize) -> Self {
+        self.unit = unit;
+        self.unit_count = Some(count);
         self
     }
 
@@ -129,6 +146,7 @@ impl AssemblyLineBuilder {
             }
             have.extend_from_slice(station.provides());
         }
+        let unit_count = self.unit_count.unwrap_or(self.slots.len());
         let axes: Vec<f64> = self.slots.iter().map(|s| s.angle_deg as f64 - 90.0).collect();
         let pins: Vec<usize> = self.slots.iter().map(|s| s.pin).collect();
         let Some(spec) = &self.firing else {
@@ -136,6 +154,6 @@ impl AssemblyLineBuilder {
         };
         let geometry = FiringGeometry { axes_deg: &axes, pins: &pins, period_deg: self.cycle.period().to_degrees(), fire_phase_deg: self.cycle.fire_phase_deg() };
         let plan = spec.plan(&geometry).map_err(|e| BuildError::InvalidParam(format!("{}: {e}", self.name)))?;
-        Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end: self.top_end })
+        Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end: self.top_end, unit: self.unit, unit_count })
     }
 }

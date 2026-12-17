@@ -105,6 +105,7 @@ fn main() {
         ecs::kinematics::step(&mut world, sim_dt);
         let dcrank = sim_dt * revs.visual_rpm() / 60.0 * std::f32::consts::TAU;
         ecs::particles::step(&mut world, sim_dt, dcrank, &mut rng);
+        ecs::rotary_gas::step(&mut world, sim_dt, dcrank, &mut rng);
 
         // desenho
         let mut d = rl.begin_drawing(&thread);
@@ -134,7 +135,7 @@ fn main() {
     }
 }
 
-/// Motor inicial: `[line|v|vr|w] [cilindros]` da linha de comando; o que não valer cai no padrão.
+/// Motor inicial: `[line|v|vr|w|rotary] [cilindros ou rotores]` da linha de comando; o que não valer cai no padrão.
 fn initial_config(library: &Library, args: &[String]) -> EngineConfig {
     let registry = library.registry();
     let id = args
@@ -144,7 +145,10 @@ fn initial_config(library: &Library, args: &[String]) -> EngineConfig {
     let mut config = registry.default_config(id).expect("design do registro");
     if let Some(n) = args.iter().find_map(|a| a.parse::<i32>().ok()) {
         let mut wanted = config.clone();
-        wanted.params.set("cylinders", n);
+        // o primeiro parâmetro de cada motor é a contagem (cilindros, rotores)
+        let count = registry.designs().iter().find(|d| d.id() == id).and_then(|d| d.params().first().map(|s| s.key));
+        let Some(key) = count else { return config };
+        wanted.params.set(key, n);
         if registry.build(&wanted).is_ok() {
             config = wanted;
         }

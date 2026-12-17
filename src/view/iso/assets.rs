@@ -17,11 +17,22 @@ pub enum Part {
     Piston,
     /// Came com o bico para +y local; o centro do círculo fica 3/20 do comprimento antes do centro.
     Lobe,
+    /// Rotor do rotativo, com o apex 0 para +y, o centro do rotor na origem do desenho e o furo da engrenagem.
+    Rotor,
+    /// Anel da carcaça em epitrocoide, simétrico em volta do eixo.
+    Housing,
 }
 
 impl Part {
-    const ALL: [(Part, &'static str); 5] =
-        [(Part::Cylinder, "cylinder"), (Part::HalfTube, "half_tube"), (Part::Cube, "cube"), (Part::Piston, "piston"), (Part::Lobe, "lobe")];
+    const ALL: [(Part, &'static str); 7] = [
+        (Part::Cylinder, "cylinder"),
+        (Part::HalfTube, "half_tube"),
+        (Part::Cube, "cube"),
+        (Part::Piston, "piston"),
+        (Part::Lobe, "lobe"),
+        (Part::Rotor, "rotor"),
+        (Part::Housing, "housing"),
+    ];
 }
 
 struct Loaded {

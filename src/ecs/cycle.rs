@@ -7,6 +7,8 @@ use std::f64::consts::TAU;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Cycle {
     FourStroke,
+    /// Câmara do motor rotativo: os mesmos quatro tempos, de 270° de eixo cada, numa volta do rotor.
+    Rotary,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -22,6 +24,7 @@ impl Cycle {
     pub fn period(self) -> f64 {
         match self {
             Cycle::FourStroke => 2.0 * TAU,
+            Cycle::Rotary => 3.0 * TAU,
         }
     }
 
@@ -29,6 +32,7 @@ impl Cycle {
     pub fn fire_phase_deg(self) -> f64 {
         match self {
             Cycle::FourStroke => 360.0,
+            Cycle::Rotary => 540.0,
         }
     }
 
@@ -36,6 +40,7 @@ impl Cycle {
     pub fn cam_ratio(self) -> f64 {
         match self {
             Cycle::FourStroke => 0.5,
+            Cycle::Rotary => 0.0,
         }
     }
 
@@ -43,6 +48,12 @@ impl Cycle {
     pub fn stroke(self, phase: f32) -> Stroke {
         match self {
             Cycle::FourStroke => match (phase / PI) as usize {
+                0 => Stroke::Intake,
+                1 => Stroke::Compression,
+                2 => Stroke::Power,
+                _ => Stroke::Exhaust,
+            },
+            Cycle::Rotary => match (phase / (1.5 * PI)) as usize {
                 0 => Stroke::Intake,
                 1 => Stroke::Compression,
                 2 => Stroke::Power,

@@ -30,9 +30,7 @@ fn title(d: &mut RaylibDrawHandle, line: &AssemblyLine) {
     panel(d, r(TITLE), None);
     let cx = TITLE.0 + TITLE.2 / 2;
     centered(d, &line.name().to_uppercase(), cx, TITLE.1 + 12, 34, GOLD);
-    let n = line.cylinder_count();
-    let plural = if n == 1 { "cylinder" } else { "cylinders" };
-    centered(d, &format!("{n} {plural}"), cx, TITLE.1 + 54, 16, Color::WHITE);
+    centered(d, &line.units_text(), cx, TITLE.1 + 54, 16, Color::WHITE);
 }
 
 fn controls(d: &mut RaylibDrawHandle) {

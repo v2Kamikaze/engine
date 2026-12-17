@@ -9,6 +9,8 @@ pub enum Product {
     CrankPins,
     /// As câmaras (entidades `Cylinder`).
     Cylinders,
+    /// Os rotores do motor rotativo, com as câmaras.
+    Rotors,
 }
 
 /// Uma estação da linha: cria um tipo de peça para todos os cilindros (ou para o motor todo).
