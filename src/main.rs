@@ -26,14 +26,8 @@ fn main() {
     // o Esc é tratado no laço (o padrão do raylib fecharia a janela de qualquer jeito)
     rl.set_exit_key(None);
 
-    // A vista 2D é desenhada numa textura pequena e ampliada sem suavização: efeito pixel art.
-    let (low_w, low_h) = ((WIN_W / view::flat::PIXEL) as u32, (WIN_H / view::flat::PIXEL) as u32);
-    let mut scene = rl.load_render_texture(&thread, low_w, low_h).expect("falha ao criar a textura da cena");
-    scene.set_texture_filter(&thread, TextureFilter::TEXTURE_FILTER_POINT);
-    let camera = view::flat::camera(low_w, low_h);
     let mut iso = view::iso::Iso::new(&mut rl, &thread).expect("falha ao carregar os modelos e o shader (assets/)");
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut isometric = !args.iter().any(|a| a == "2d");
 
     let center = Vector2::new(500.0, 620.0);
     let mut world = World::new();
@@ -64,27 +58,22 @@ fn main() {
             line = library.get(&config);
             engine = line.assemble(&mut world, center, revs.visual_rpm()).expect("a linha foi validada ao ser construida");
         }
-        if rl.is_key_pressed(KeyboardKey::KEY_V) {
-            isometric = !isometric;
+        if rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT) {
+            dragging = !ui::over_ui(rl.get_mouse_position());
         }
-        if isometric {
-            if rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT) {
-                dragging = !ui::over_ui(rl.get_mouse_position());
-            }
-            if !rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT) {
-                dragging = false;
-            }
-            if dragging {
-                let delta = rl.get_mouse_delta();
-                iso.orbit(delta.x, delta.y);
-            }
-            let wheel = rl.get_mouse_wheel_move();
-            if wheel != 0.0 {
-                iso.zoom_by(wheel);
-            }
-            if rl.is_key_pressed(KeyboardKey::KEY_R) {
-                iso.reset_camera();
-            }
+        if !rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT) {
+            dragging = false;
+        }
+        if dragging {
+            let delta = rl.get_mouse_delta();
+            iso.orbit(delta.x, delta.y);
+        }
+        let wheel = rl.get_mouse_wheel_move();
+        if wheel != 0.0 {
+            iso.zoom_by(wheel);
+        }
+        if rl.is_key_pressed(KeyboardKey::KEY_R) {
+            iso.reset_camera();
         }
         if rl.is_key_pressed(KeyboardKey::KEY_SPACE) {
             paused = !paused;
@@ -109,26 +98,9 @@ fn main() {
 
         // desenho
         let mut d = rl.begin_drawing(&thread);
-        d.clear_background(view::flat::BG);
-        if isometric {
-            iso.render(&mut d, &world, WIN_W as f32, WIN_H as f32, ENGINE_ORIGIN);
-            view::flat::rpm_gauge(revs.rpm(), &mut d, Vector2::new(900.0, 650.0), 52.0, view::flat::PIXEL as f32);
-        } else {
-            {
-                let mut tm = d.begin_texture_mode(&thread, &mut scene);
-                tm.clear_background(view::flat::BG);
-                let mut cam = tm.begin_mode2D(camera);
-                view::flat::draw(&world, &mut cam, low_w, low_h, revs.rpm());
-            }
-            d.draw_texture_pro(
-                &scene,
-                Rectangle::new(0.0, 0.0, low_w as f32, -(low_h as f32)), // textura de render vem invertida em Y
-                Rectangle::new(0.0, 0.0, (low_w as i32 * view::flat::PIXEL) as f32, (low_h as i32 * view::flat::PIXEL) as f32),
-                Vector2::zero(),
-                0.0,
-                Color::WHITE,
-            );
-        }
+        d.clear_background(view::palette::BG);
+        iso.render(&mut d, &world, WIN_W as f32, WIN_H as f32, ENGINE_ORIGIN);
+        view::gauge::rpm_gauge(revs.rpm(), &mut d, Vector2::new(900.0, 650.0), 52.0, view::gauge::LINE);
 
         ui::hud::draw(&mut d, &line, &revs, paused);
         configurator.draw(&mut d, library.registry(), &config, &line);

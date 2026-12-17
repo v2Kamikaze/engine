@@ -41,7 +41,7 @@ src/
     tests.rs           testes de todo motor e toda contagem válida
   ui/                interface 2D sobre a simulação, sem regra de motor
     widgets.rs hud.rs configurator.rs
-  view/              só desenha: flat.rs (2D, pixel art) e iso/ (3D com peças de voxel):
+  view/              só desenha: palette.rs, gauge.rs (medidor de RPM), combustion.rs e iso/ (3D com peças de voxel):
                      assets.rs (carrega os .vox e o shader), painter.rs (peça ao longo de um
                      cilindro, de um eixo ou entre dois pontos), scene.rs (componentes -> peças),
                      camera.rs (orbital), matrix.rs
@@ -167,7 +167,7 @@ numeração dos cilindros dos motores em V.
   linha do tempo dos 720°. Teclas: `T` tipo, `P` parâmetro, esquerda/direita valor.
 * **RPM** (`revs.rs`): o medidor e o HUD mostram o RPM real (marcha lenta 800 a linha vermelha 7000, escolha do modelo); a cena gira num RPM comprimido (200 a 1200), com o fator mostrado no HUD.
 * **HUD**: título, controles, legenda das válvulas e RPM. Clicar nos painéis não gira a câmera.
-* Linha de comando opcional: `cargo run -- [line|v|vr|w|rotary] [cilindros ou rotores] [2d]`.
+* Linha de comando opcional: `cargo run -- [line|v|vr|w|rotary] [cilindros ou rotores]`.
 * Os textos são só ASCII porque a fonte padrão do raylib não tem acentos.
 
 ## Importações
@@ -204,12 +204,18 @@ usa as próprias estações e componentes (`engines/rotary_engine`).
   quando o meio da face passa pelo estreitamento da carcaça (teste `chamber_fires_at_the_waist`).
 * **Catálogo:** 2 rotores (13B: medidas e disparo conferidos) e 3 (20B: de memória, não conferi a
   fonte nesta sessão). A defasagem uniforme entre rotores é escolha do modelo (`Basis::Model`).
-* **Visual:** 2D (`view/rotary.rs`) mostra o primeiro rotor e a carcaça; as câmaras são escuras como o
-  interior de um cilindro, e quem mostra o tempo do ciclo é o gás (só o clarão da ignição pinta a câmara); 3D (`view/iso/rotary.rs`) usa os modelos `rotor.vox` e `housing.vox` e mostra todos.
-  Detalhes: rebaixo de combustão em cada face, vedações dos apexes, engrenagem interna do rotor (30
-  dentes, raio 45) e fixa da carcaça (20 dentes, raio 30), aletas de refrigeração e duas velas por
-  rotor (de memória; não conferi a fonte). Na 3D o fundo da câmara é uma placa no lado do rotor oposto
-  à câmera, para o gás aparecer na frente dela de qualquer ângulo.
-  Portas de admissão e escape (a -45° e -135° na carcaça), vela (+90°), clarão da ignição (40° de eixo
-  depois do disparo) e gás (`RotaryGas`, em coordenadas da câmara: `s` de apex a apex e `t` da carcaça
-  à face) são desenhados nas duas vistas. A posição das portas é escolha do modelo, não de fonte.
+* **Visual:** só 3D (`view/iso/rotary.rs`, modelos `rotor.vox` e `housing.vox`; a vista 2D foi
+  removida, ver o fim deste documento). As câmaras são escuras como o interior de um cilindro, e quem
+  mostra o tempo do ciclo é o gás (só o clarão da ignição pinta a câmara; cores em
+  `view/combustion.rs`). O fundo da câmara é uma placa no lado do rotor oposto à câmera, para o gás
+  aparecer na frente dela de qualquer ângulo. Detalhes: rebaixo de combustão em cada face, vedações
+  dos apexes, engrenagem fixa da carcaça (raio 30, 20 dentes) e duas velas por rotor (de memória; não
+  conferi a fonte). Portas de admissão e escape (a -45° e -135° na carcaça), vela (+90°), clarão da
+  ignição (40° de eixo depois do disparo) e gás (`RotaryGas`, em coordenadas da câmara: `s` de apex a
+  apex e `t` da carcaça à face). A posição das portas é escolha do modelo, não de fonte.
+
+## Vista 2D removida
+
+A vista 2D em pixel art (`view/flat.rs` e `view/rotary.rs`) existiu até o commit `14a75b3`; a paleta, o
+medidor de RPM e as cores da combustão que a 3D usava foram separados em `palette.rs`, `gauge.rs` e
+`combustion.rs`. A interface (configurador e HUD) continua 2D, desenhada por cima da cena.

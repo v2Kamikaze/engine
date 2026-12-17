@@ -8,8 +8,8 @@ use super::{
 use crate::{
     ecs::*,
     view::{
-        flat::{EXHAUST, GREY, INTAKE, ORANGE, PISTON},
-        rotary::{chamber_color, gas_color, sparking},
+        combustion::{chamber_color, gas_color, sparking},
+        palette::{EXHAUST, GREY, INTAKE, ORANGE, PISTON},
     },
 };
 use hecs::{Entity, World};

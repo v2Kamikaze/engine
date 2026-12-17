@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     ecs::*,
-    view::flat::{DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON},
+    view::palette::{DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON},
 };
 use hecs::{Entity, World};
 use raylib::prelude::*;

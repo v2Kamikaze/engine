@@ -37,7 +37,6 @@ fn controls(d: &mut RaylibDrawHandle) {
     let lines = [
         ("up/down", "RPM (real)"),
         ("space", "pause"),
-        ("v", "2D/iso view"),
         ("mouse", "orbit, zoom"),
         ("r", "camera"),
         ("esc", "quit"),

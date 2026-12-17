@@ -1,5 +1,5 @@
 use super::{assets::Assets, camera::OrbitCamera, painter::Painter, scene};
-use crate::view::flat::BG;
+use crate::view::palette::BG;
 use raylib::prelude::*;
 
 /// A vista isométrica: peças de voxel desenhadas pela câmera 3D do raylib, com a câmera orbital.

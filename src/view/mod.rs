@@ -1,8 +1,11 @@
 //! Visualização, sem regra de motor: lê os componentes do `World` e desenha.
 //!
-//! * `flat`: vista 2D em pixel art (também define a paleta e a escala de pixel).
 //! * `iso`: vista isométrica com câmera orbital, sobre uma malha 3D própria.
+//! * `palette`: cores compartilhadas.
+//! * `gauge`: medidor de RPM.
+//! * `combustion`: cores da combustão do rotativo.
 
-pub mod flat;
+pub mod combustion;
+pub mod gauge;
 pub mod iso;
-pub mod rotary;
+pub mod palette;
