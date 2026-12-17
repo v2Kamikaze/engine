@@ -1,6 +1,15 @@
 use super::{AssemblyLine, BuildError};
 use std::collections::BTreeMap;
 
+/// Os valores que um parâmetro aceita.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Domain {
+    /// Faixa com passo (diâmetro e curso, por exemplo).
+    Range { min: i32, max: i32, step: i32 },
+    /// Só estes valores, em ordem crescente (os motores que existiram: 1, 3, 4, 5 e 6 cilindros...).
+    Values(&'static [i32]),
+}
+
 /// Um parâmetro numérico configurável de um motor (inteiro, em `unit`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ParamSpec {
@@ -8,15 +17,24 @@ pub struct ParamSpec {
     /// Rótulo para a interface (só ASCII: a fonte padrão não tem acentos).
     pub label: &'static str,
     pub unit: &'static str,
-    pub min: i32,
-    pub max: i32,
-    pub step: i32,
+    pub domain: Domain,
     pub default: i32,
 }
 
 impl ParamSpec {
+    /// Todos os valores aceitos, em ordem crescente.
+    pub fn values(&self) -> Vec<i32> {
+        match self.domain {
+            Domain::Range { min, max, step } => (min..=max).step_by(step as usize).collect(),
+            Domain::Values(values) => values.to_vec(),
+        }
+    }
+
     pub fn contains(&self, value: i32) -> bool {
-        (self.min..=self.max).contains(&value) && (value - self.min) % self.step == 0
+        match self.domain {
+            Domain::Range { min, max, step } => (min..=max).contains(&value) && (value - min) % step == 0,
+            Domain::Values(values) => values.contains(&value),
+        }
     }
 
     /// Valida `value` e devolve a regra na mensagem de erro.
@@ -27,15 +45,20 @@ impl ParamSpec {
         Err(BuildError::InvalidParam(format!("{design}: {} accepts {} (got {value})", self.label, self.rule())))
     }
 
-    /// A regra em texto: `de 2 a 12, de 2 em 2`.
+    /// A regra em texto: `4 to 16, step 2` ou `5, 6`.
     pub fn rule(&self) -> String {
-        if self.step == 1 { format!("{} to {}", self.min, self.max) } else { format!("{} to {}, step {}", self.min, self.max, self.step) }
+        match self.domain {
+            Domain::Range { min, max, step: 1 } => format!("{min} to {max}"),
+            Domain::Range { min, max, step } => format!("{min} to {max}, step {step}"),
+            Domain::Values(values) => values.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", "),
+        }
     }
 
-    /// Valor no passo seguinte, subindo ou descendo; `None` no limite.
+    /// Valor seguinte ou anterior aceito; `None` no limite.
     pub fn next(&self, value: i32, up: bool) -> Option<i32> {
-        let v = if up { value.checked_add(self.step)? } else { value.checked_sub(self.step)? };
-        self.contains(v).then_some(v)
+        let values = self.values();
+        let at = values.iter().position(|&v| v == value)?;
+        if up { values.get(at + 1).copied() } else { at.checked_sub(1).map(|i| values[i]) }
     }
 }
 

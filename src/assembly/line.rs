@@ -1,7 +1,7 @@
 use super::{BuildContext, BuildError, CylinderSlot, Product, Station};
 use crate::{
     ecs::{Cycle, Engine, PartOf},
-    firing::{self, FiringPlan, FiringRule},
+    firing::{FiringGeometry, FiringPlan, FiringSpec},
 };
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
@@ -20,7 +20,7 @@ pub struct AssemblyLine {
 
 impl AssemblyLine {
     pub fn builder(name: impl Into<String>) -> AssemblyLineBuilder {
-        AssemblyLineBuilder { name: name.into(), cycle: Cycle::FourStroke, slots: Vec::new(), rule: FiringRule::OWN_PINS, bottom_end: Vec::new(), top_end: Vec::new() }
+        AssemblyLineBuilder { name: name.into(), cycle: Cycle::FourStroke, slots: Vec::new(), firing: None, bottom_end: Vec::new(), top_end: Vec::new() }
     }
 
     pub fn name(&self) -> &str {
@@ -72,7 +72,7 @@ impl AssemblyLine {
 /// ```ignore
 /// AssemblyLine::builder("em linha 4")
 ///     .slots(slots)
-///     .firing(FiringRule::OWN_PINS)
+///     .firing(FiringSpec::order([0, 2, 3, 1], Basis::Reference))
 ///     .bottom_end(CrankshaftStation::new(crank))
 ///     .bottom_end(CylindersStation::new(geometry))
 ///     .top_end(HeadStation::new(Direct2ValveHead::standard()))
@@ -82,7 +82,7 @@ pub struct AssemblyLineBuilder {
     name: String,
     cycle: Cycle,
     slots: Vec<CylinderSlot>,
-    rule: FiringRule,
+    firing: Option<FiringSpec>,
     bottom_end: Vec<Box<dyn Station>>,
     top_end: Vec<Box<dyn Station>>,
 }
@@ -99,9 +99,9 @@ impl AssemblyLineBuilder {
         self
     }
 
-    /// A regra de ignição do motor.
-    pub fn firing(mut self, rule: FiringRule) -> Self {
-        self.rule = rule;
+    /// A ignição do motor: a ordem publicada ou o virabrequim, declarada pelo próprio motor.
+    pub fn firing(mut self, spec: FiringSpec) -> Self {
+        self.firing = Some(spec);
         self
     }
 
@@ -131,8 +131,11 @@ impl AssemblyLineBuilder {
         }
         let axes: Vec<f64> = self.slots.iter().map(|s| s.angle_deg as f64 - 90.0).collect();
         let pins: Vec<usize> = self.slots.iter().map(|s| s.pin).collect();
-        let pin_count = pins.iter().map(|p| p + 1).max().unwrap_or(0);
-        let plan = firing::plan(&axes, &pins, pin_count, self.cycle.period().to_degrees(), self.cycle.fire_phase_deg(), &self.rule);
+        let Some(spec) = &self.firing else {
+            return Err(BuildError::InvalidParam(format!("{}: o motor não declarou a ignição", self.name)));
+        };
+        let geometry = FiringGeometry { axes_deg: &axes, pins: &pins, period_deg: self.cycle.period().to_degrees(), fire_phase_deg: self.cycle.fire_phase_deg() };
+        let plan = spec.plan(&geometry).map_err(|e| BuildError::InvalidParam(format!("{}: {e}", self.name)))?;
         Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end: self.top_end })
     }
 }

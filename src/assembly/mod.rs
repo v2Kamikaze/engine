@@ -13,7 +13,7 @@
 //!   [`Station`]s; cada estação cria um tipo de peça e declara o que precisa já estar montado
 //!   ([`Product`]). A ordem é validada ao construir a linha, não ao rodar.
 //! * A ignição (fases dos moentes e voltas do ciclo) é calculada uma vez por linha, com a
-//!   `FiringRule` do motor, e as estações a consomem.
+//!   `FiringSpec` que o motor declara, e as estações a consomem.
 //! * O [`Registry`] reúne os designs; a interface o percorre sem conhecer nenhum motor.
 //!
 //! Peças exclusivas de um motor vêm como uma estação configurada com a peça dele: o W entrega à
@@ -32,7 +32,7 @@ mod station;
 mod stations;
 
 pub use context::BuildContext;
-pub use design::{EngineConfig, EngineDesign, ParamSpec, Params};
+pub use design::{Domain, EngineConfig, EngineDesign, ParamSpec, Params};
 pub use engine::despawn_engine;
 pub use error::BuildError;
 pub use line::{AssemblyLine, AssemblyLineBuilder};

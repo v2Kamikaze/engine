@@ -18,10 +18,12 @@ src/
   parts/             peças que mais de um motor usa (Spec + spawn)
     geometry.rs        Geometry (builder): diâmetro, curso, biela, folga
     block.rs crank.rs cylinder.rs piston.rs
-    head/              HeadPart (trait), Valvetrain (mecanismo comum), Direct2ValveHead
-  firing/            regra de ignição
-    mod.rs             FiringRule (política de um motor) e FiringPlan (resultado)
-    solver.rs          solucionador genérico: eixos + moentes + regra -> plano
+    head/              head_part.rs (trait), valvetrain.rs (mecanismo comum), direct_2v.rs
+  firing/            ignição: o que cada motor declara e o que resulta (ver "Ignição")
+    spec.rs            FiringSpec: ordem publicada ou virabrequim, e o cálculo do plano
+    plan.rs            FiringPlan: fases, ordem, intervalos, divisão de moente
+    basis.rs           Basis: de onde vem a declaração (fonte ou modelo)
+    geometry.rs        FiringGeometry: eixos e moentes que o cálculo precisa
   assembly/          a esteira
     line.rs            AssemblyLine e o builder (seções, estações, ignição)
     station.rs         trait Station e Product (o que cada estação precisa e entrega)
@@ -31,16 +33,16 @@ src/
     design.rs          EngineDesign, ParamSpec, Params, EngineConfig
     registry.rs        Registry: os tipos de motor disponíveis
     engine.rs          despawn_engine
-  engines/           um motor por pasta: parâmetros, builder, planta, ignição, peças próprias
-    common.rs          parâmetros e geometria que os alternativos compartilham
-    line_engine/       em linha (com 1 cilindro é o monocilíndrico)
-    v_engine/          V
-    vr_engine/         VR, com o cabeçote compartilhado (shared_head.rs)
-    w_engine/          W = dois blocos VR (reaproveita a planta e o cabeçote do VR)
-    mod.rs             registry() e os testes de todo motor e toda contagem válida
+  engines/           um motor por pasta
+    catalog.rs         registry(): a lista de motores
+    common.rs          trait Reciprocating e o que os motores de pistão compartilham
+    <motor>_engine/    design.rs (tipo, contagens, ignição, EngineDesign), builder.rs (a função
+                       com a função de montagem) e tests.rs; vr_engine/ ainda tem shared_head.rs
+    tests.rs           testes de todo motor e toda contagem válida
   ui/                interface 2D sobre a simulação, sem regra de motor
     widgets.rs hud.rs configurator.rs
-  view/              só desenha: flat.rs (2D) e iso/ (isométrica)
+  view/              só desenha: flat.rs (2D) e iso/ (isométrica: malha, câmera e raster.rs, um
+                     rasterizador por software com z-buffer na resolução do pixel de arte)
 ```
 
 ## A esteira
@@ -52,15 +54,16 @@ EngineDesign ──build(Params)──▶ AssemblyLine ──assemble(world)─�
 
 * **`EngineDesign`** é um tipo de motor. Declara os parâmetros (`ParamSpec`: chave, rótulo,
   faixa, passo, padrão) e monta a linha a partir dos valores (`Params`). Cada motor tem também um
-  *builder* tipado, por exemplo `WEngineBuilder::new().cylinders(12).geometry(g).build()`.
+  uma função de montagem simples, por exemplo `w_engine(12, Geometry::default())`, que devolve a
+  `AssemblyLine`.
 * **`AssemblyLine`** tem duas seções: a **parte de baixo** (virabrequim, cilindros, bloco,
   pistões) e a **parte de cima** (cabeçotes, válvulas, comandos), nessa ordem, porque a de cima
   se apoia na de baixo.
 * **`Station`**: cada estação cria um tipo de peça e declara o que precisa já estar montado
   (`needs`) e o que passa a entregar (`provides`), em termos de `Product`. A ordem é validada ao
   **construir** a linha (`BuildError::MissingProduct`), não ao rodar.
-* A **ignição** é calculada uma vez, ao construir a linha, com a `FiringRule` do motor; as
-  estações consomem o plano (fases dos moentes e voltas do ciclo).
+* A **ignição** é calculada uma vez, ao construir a linha, a partir da `FiringSpec` que o motor
+  declara; as estações consomem o plano (fases dos moentes e voltas do ciclo).
 * **`assemble`** cria a entidade `Engine` e roda as estações. Toda peça criada recebe
   `PartOf(motor)`. Vários motores convivem no mesmo `World` e `despawn_engine` remove um sem tocar
   nos outros (peças e partículas de gás incluídas). Se uma estação falha, o que já foi montado é
@@ -73,10 +76,10 @@ Uma peça exclusiva de um motor mora no módulo dele e entra na esteira pela est
 
 | Motor | Cabeçote | Virabrequim | Ignição |
 |---|---|---|---|
-| em linha | `Direct2ValveHead` (parts) | uma manivela por cilindro | `OWN_PINS` |
-| V | `Direct2ValveHead` (parts) | moentes compartilhados, bancadas deslocadas | `SHARED_PINS` |
-| VR | `SharedVrHead` (`vr_engine`) | uma manivela por cilindro | `OWN_PINS` |
-| W | `SharedVrHead`, um por bloco | moentes compartilhados | `SHARED_PINS` |
+| em linha | `Direct2ValveHead` (parts) | uma manivela por cilindro | ordem publicada |
+| V | `Direct2ValveHead` (parts) | moentes compartilhados, bancadas deslocadas | virabrequim declarado |
+| VR | `SharedVrHead` (`vr_engine`) | uma manivela por cilindro | ordem |
+| W | `SharedVrHead`, um por bloco | moentes divididos | ordem do modelo |
 
 O W não usa o cabeçote do em linha, e o em linha não usa o do VR. Um motor com mecanismo
 diferente (rotativo) não usaria `CrankshaftStation` nem pistões: teria as próprias estações.
@@ -84,7 +87,7 @@ diferente (rotativo) não usaria `CrankshaftStation` nem pistões: teria as pró
 ## Como acrescentar um motor
 
 1. Crie `engines/<nome>_engine/mod.rs` com uma `struct` que implementa `EngineDesign` (id,
-   rótulo, descrição, `params()` e `build`) e um builder tipado.
+   rótulo, descrição, `params()` e `build`) e uma função de montagem.
 2. No `build`, monte a linha: `AssemblyLine::builder(nome).slots(..).firing(..)` e as estações das
    duas seções. Use as estações existentes com as peças do seu motor, ou crie estações novas em
    `assembly/stations/` ou no próprio módulo do motor (implementando `Station`).
@@ -98,38 +101,55 @@ automaticamente (ignição, simulação e tempo de montagem).
 
 ## Ignição
 
-Num 4 tempos o ciclo tem 720° e, no disparo uniforme, os disparos ficam `720° / N` um do outro,
-**um cilindro por vez**. O que a geometria deixa livre: a fase de cada moente e a volta do ciclo
-(0° ou 360°) de cada cilindro. O `solver` procura essas duas coisas; a `FiringRule` do motor
-define até onde ele pode ir (`OWN_PINS`: sem dividir moente; `SHARED_PINS`: aceita dividir até 30°).
+Não há solucionador genérico: a ignição é do motor (e do cabeçote), então cada motor a **declara**
+(`FiringSpec`) e `firing/` só calcula o que resulta. Num 4 tempos o ciclo tem 720°, e cada cilindro
+tem uma fase (o ângulo do moente) e uma volta do ciclo (0 ou 1, que o comando decide).
 
-### Moente dividido
+* `FiringSpec::Order`: a ordem de ignição publicada, com disparos uniformes. As fases dos moentes
+  saem da ordem. Se cilindros do mesmo moente exigem fases diferentes, o moente fica **dividido**
+  (W8 e W12) e o plano informa o tamanho.
+* `FiringSpec::Crank`: o virabrequim dado (fase de cada moente e volta de cada cilindro). Os
+  intervalos saem dele e podem ser irregulares.
 
-Quando os cilindros que dividem um moente não conseguem disparar nos instantes uniformes, o
-solucionador atribui a cada cilindro um instante e a fase que ele exige; o moente fica "dividido"
-(a diferença de ângulo aparece na tela como `split crankpin up to N deg`). Se nem assim fecha
-(V2 a 90°, V4 de 2 moentes), o motor fica **irregular**, como existem motores reais. É escolha de
-modelagem: não foi verificado como os motores reais resolvem o virabrequim.
+Cada declaração leva um `Basis`: `Reference` quando a ordem ou os intervalos resultantes coincidem
+com uma fonte consultada, e `Model` quando é escolha do modelo. A interface mostra qual.
+
+| Motor | Declaração | Base |
+|---|---|---|
+| em linha 1, 2, 3, 4, 5, 6 | ordem 1, 1-2 (uniforme), 1-2-3, 1-3-4-2, 1-2-4-5-3, 1-5-3-6-2-4 | `Reference` (Wikipedia, "Firing order") |
+| V2 a 90° | um moente; 270°/450° | `Reference` ("V-twin") |
+| V6 a 90° | três moentes a 120°; 90°/150° | `Reference` ("Firing order") |
+| V8 a 90° | cross-plane; 90° no total, 180-90-180-270° por bancada | `Reference` nos intervalos ("Crossplane"); as fases dos moentes são do modelo |
+| VR6 | ordem 1-5-3-6-2-4, 120° | `Reference`, mas a numeração dos cilindros é nossa (a fonte não diz) |
+| VR5 | ordem 1-2-4-5-3 | `Model` |
+| W8, W12, W16 | ordens uniformes, moente dividido onde precisa | `Model` (as fontes só dizem que os moentes são divididos ou deslocados) |
+
+Os testes de cada motor conferem esses intervalos. Para o V2, o V6 e o V8 há poucas soluções de
+voltas do ciclo que cumprem os intervalos (2, 2 e 8), e uma delas está em `firing_spec`.
 
 ## Parâmetros
 
 Todo motor alternativo declara `cylinders`, `bore` (diâmetro) e `stroke` (curso); o resto do
 mecanismo vem de `Geometry::standard()`. O configurador desenha um controle para cada parâmetro que
-o motor declara.
+o motor declara. Os cilindros só aceitam as contagens de motores que existiram nas fontes
+consultadas (`Domain::Values`); diâmetro e curso são faixas (`Domain::Range`).
 
-| Motor | Cilindros | Regra |
+| Motor | Cilindros | Ângulo |
 |---|---|---|
-| em linha | 1 a 8 | um moente por cilindro |
-| V | 2 a 12, pares | cada moente recebe um cilindro de cada bancada |
-| VR | 2 a 8 | um bloco, duas colunas alternadas |
-| W | 4 a 16, pares | dois blocos VR iguais (n/2 cada) |
+| em linha | 1, 2, 3, 4, 5, 6 | — |
+| V | 2, 6, 8 | 90° |
+| VR | 5, 6 | 15° entre colunas |
+| W | 8, 12, 16 | 72° entre blocos (90° no W16) |
 
 Diâmetro de 64 a 86 mm e curso de 60 a 90 mm, de 2 em 2 (limites escolhidos para os blocos
 caberem no espaçamento entre moentes da vista isométrica).
 
-⚠️ Os limites são do **modelo**. Das fontes consultadas só aparecem W8, W12 e W16 (dois VR4, VR6,
-VR8) e o VR6; as outras contagens são extrapolação e não foi verificado se existem em produção. A
-ordem de ignição calculada também não foi comparada com a de motores reais.
+Ficaram de fora, por enquanto, motores reais sem dados suficientes nas fontes consultadas: em linha
+de 8 cilindros, V4, V10, V12, VR com outras contagens e flat/boxer.
+
+⚠️ O que é só do modelo: as fases dos moentes do V8, as ordens do VR5 e dos W, a divisão de moente
+dos W, o cabeçote do VR6 (só a versão de 24 válvulas, de comandos compartilhados, está modelada) e a
+numeração dos cilindros dos motores em V.
 
 ## Interface
 
@@ -142,6 +162,9 @@ ordem de ignição calculada também não foi comparada com a de motores reais.
 * Os textos são só ASCII porque a fonte padrão do raylib não tem acentos.
 
 ## Importações
+
+`mod.rs` não tem implementação: só documenta, declara os arquivos (`mod x;`) e reexporta o que é público
+(`pub use x::Nome;`). O código mora em arquivos com nome do que fazem.
 
 Cada módulo reexporta o que os outros usam (`pub use` no `mod.rs`), então importa-se como em JS:
 `use crate::parts::{Geometry, Direct2ValveHead}` em vez de seguir os arquivos. Cada arquivo tem um

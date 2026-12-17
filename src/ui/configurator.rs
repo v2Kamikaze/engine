@@ -128,12 +128,13 @@ impl Configurator {
         let mut iy = param_y(n, design.params().len()) + 8;
         d.draw_text("FIRING", x + 14, iy, 14, GOLD);
         iy += 20;
-        iy += wrapped(d, &format!("order {}", plan.order_text()), x + 14, iy, inner, 14, Color::WHITE);
+        iy += wrapped(d, &format!("order {}", plan.order_text().replace('-', ", ")), x + 14, iy, inner, 14, Color::WHITE);
         let rhythm = if plan.even { TEAL } else { RED };
         iy += wrapped(d, &plan.rhythm_text(), x + 14, iy, inner, 14, rhythm);
         if let Some(split) = plan.split_text() {
-            wrapped(d, &split, x + 14, iy, inner, 13, Color::LIGHTGRAY);
+            iy += wrapped(d, &split, x + 14, iy, inner, 13, Color::LIGHTGRAY);
         }
+        wrapped(d, plan.basis_text(), x + 14, iy, inner, 12, Color::GRAY);
         d.draw_text("t: type  p: param  left/right: value", x + 14, PANEL.1 + PANEL.3 - 22, 12, Color::GRAY);
 
         timeline(d, line);
