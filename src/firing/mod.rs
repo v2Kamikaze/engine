@@ -10,17 +10,17 @@
 //! ## Quem decide o quê
 //!
 //! * [`solver`] é genérico: não conhece "em linha", "V" ou "W". Só recebe eixos, moentes e uma regra.
-//! * Cada **contexto** (`layouts/inline.rs`, `v.rs`, `vr.rs`, `w.rs`) declara a sua [`FiringRule`]:
+//! * Cada **motor** (`engines/line_engine`, `v_engine`, `vr_engine`, `w_engine`) declara a sua [`FiringRule`]:
 //!   se aceita moente dividido, até quantos graus, se prefere arranjo simétrico. Assim a regra de
-//!   ignição fica junto da geometria a que pertence, e um contexto novo não mexe nos outros.
-//! * O resultado é um [`FiringPlan`], consumido por `assembly::spawn` (fases dos moentes e
+//!   ignição fica junto da geometria a que pertence, e um motor novo não mexe nos outros.
+//! * O resultado é um [`FiringPlan`], calculado uma vez por `AssemblyLine` e consumido pelas estações (fases dos moentes e
 //!   deslocamentos de ciclo) e mostrado na interface (`summary`).
 
 pub mod solver;
 
 pub use solver::plan;
 
-/// Política de ignição de um contexto (em linha, V, VR, W...).
+/// Política de ignição de um motor (em linha, V, VR, W...).
 #[derive(Clone, Copy, Debug)]
 pub struct FiringRule {
     /// Aceita **moente dividido**: cilindros do mesmo moente com uma pequena diferença de ângulo
@@ -43,7 +43,8 @@ impl FiringRule {
     pub const SHARED_PINS: Self = Self { allow_split: true, max_split_deg: 30.0, prefer_symmetric: true, search_limit: 2000 };
 }
 
-/// Resultado da regra: o que o montador precisa para que o motor dispare na ordem calculada.
+/// Resultado da regra: o que a esteira precisa para que o motor dispare na ordem calculada.
+#[derive(Clone, Debug)]
 pub struct FiringPlan {
     /// Fase do moente de cada cilindro, em graus. Difere da manivela quando o moente é dividido.
     pub cylinder_phases_deg: Vec<f64>,
@@ -73,24 +74,24 @@ impl FiringPlan {
     /// Ritmo dos disparos, ex.: `uniforme, 180 graus entre disparos` ou `irregular: 90/270 graus`.
     pub fn rhythm_text(&self) -> String {
         if self.even {
-            format!("uniforme, {} graus entre disparos", self.intervals_deg.first().map_or(0.0, |v| v.round()))
+            format!("even, {} deg between firings", self.intervals_deg.first().map_or(0.0, |v| v.round()))
         } else {
             let mut uniq: Vec<i32> = self.intervals_deg.iter().map(|v| v.round() as i32).collect();
             uniq.sort_unstable();
             uniq.dedup();
-            format!("irregular: {} graus", uniq.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("/"))
+            format!("uneven: {} deg", uniq.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("/"))
         }
     }
 
     /// Tamanho da divisão do moente, quando houve.
     pub fn split_text(&self) -> Option<String> {
-        self.split.then(|| format!("moente dividido ate {} graus", self.max_split_deg.round()))
+        self.split.then(|| format!("split crankpin up to {} deg", self.max_split_deg.round()))
     }
 
     /// Resumo numa linha (usado nos testes, que o imprimem).
     #[cfg(test)]
     pub fn summary(&self) -> String {
-        let mut text = format!("ignicao {}  |  {}", self.order_text(), self.rhythm_text());
+        let mut text = format!("firing {}  |  {}", self.order_text(), self.rhythm_text());
         if let Some(split) = self.split_text() {
             text.push_str("  |  ");
             text.push_str(&split);

@@ -1,5 +1,4 @@
-use crate::ecs::components::*;
-use crate::ecs::cycle::Cycle;
+use crate::ecs::*;
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
 

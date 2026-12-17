@@ -3,7 +3,7 @@
 //! Peças se referem umas às outras por `Entity` (ex.: um `Piston` aponta para seu `Cylinder`),
 //! então qualquer combinação de peças pode ser montada sem mudar os sistemas.
 
-use crate::ecs::cycle::Cycle;
+use crate::ecs::Cycle;
 use hecs::Entity;
 use raylib::prelude::Vector2;
 
@@ -191,3 +191,15 @@ pub struct Particle {
     pub vh: f32,
     pub kind: GasKind,
 }
+
+// ---------- Motor como entidade ----------
+
+/// Raiz de um motor montado. Todas as peças dele carregam [`PartOf`] apontando para esta entidade,
+/// então vários motores convivem no mesmo `World` e podem ser removidos independentemente.
+pub struct Engine {
+    pub name: String,
+}
+
+/// Esta entidade é peça do motor indicado.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct PartOf(pub Entity);

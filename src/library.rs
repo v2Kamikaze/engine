@@ -1,34 +1,32 @@
-//! Motores já montados e com a ignição calculada. A busca da ignição pode levar uma fração de
-//! segundo nos motores grandes, então cada configuração é calculada uma vez e guardada.
+//! Linhas de montagem já construídas. A busca da ignição pode levar uma fração de segundo nos
+//! motores grandes, então cada configuração é construída uma vez e guardada.
 
-use crate::assembly::EngineSpec;
-use crate::firing::FiringPlan;
-use crate::layouts::Layout;
+use crate::assembly::{AssemblyLine, EngineConfig, Registry};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-/// Um motor pronto para ser criado no mundo, com o plano de ignição.
-pub struct Loaded {
-    pub spec: EngineSpec,
-    pub plan: FiringPlan,
-}
-
-#[derive(Default)]
 pub struct Library {
-    cache: HashMap<Layout, Rc<Loaded>>,
+    registry: Registry,
+    cache: HashMap<EngineConfig, Rc<AssemblyLine>>,
 }
 
 impl Library {
-    /// Monta (ou reaproveita) o motor de `layout`. Os `Layout` que a interface oferece respeitam
-    /// os limites do contexto; um inválido seria erro de programação.
-    pub fn get(&mut self, layout: Layout) -> Rc<Loaded> {
-        self.cache
-            .entry(layout)
-            .or_insert_with(|| {
-                let spec = layout.spec().expect("a interface só oferece contagens válidas");
-                let plan = spec.firing_plan();
-                Rc::new(Loaded { spec, plan })
-            })
-            .clone()
+    pub fn new(registry: Registry) -> Self {
+        Self { registry, cache: HashMap::new() }
+    }
+
+    pub fn registry(&self) -> &Registry {
+        &self.registry
+    }
+
+    /// Constrói (ou reaproveita) a linha de `config`. As configurações que a interface oferece
+    /// respeitam as regras do motor; uma inválida seria erro de programação.
+    pub fn get(&mut self, config: &EngineConfig) -> Rc<AssemblyLine> {
+        if let Some(line) = self.cache.get(config) {
+            return line.clone();
+        }
+        let line = Rc::new(self.registry.build(config).expect("a interface só oferece valores válidos"));
+        self.cache.insert(config.clone(), line.clone());
+        line
     }
 }

@@ -1,8 +1,7 @@
 //! Gás da câmara como partículas: entra pela válvula de admissão, queima na explosão
 //! e sai pela válvula de escape. É só visual; não alimenta a cinemática.
 
-use crate::ecs::components::*;
-use crate::ecs::cycle::Stroke;
+use crate::ecs::*;
 use hecs::{Entity, World};
 use std::collections::HashMap;
 
@@ -16,7 +15,7 @@ impl Rng {
         Self(seed.max(1))
     }
     /// Número em [0, 1).
-    pub fn next(&mut self) -> f32 {
+    pub fn next_f32(&mut self) -> f32 {
         let mut x = self.0;
         x ^= x << 13;
         x ^= x >> 17;
@@ -26,7 +25,7 @@ impl Rng {
     }
     /// Número em [-1, 1).
     pub fn signed(&mut self) -> f32 {
-        self.next() * 2.0 - 1.0
+        self.next_f32() * 2.0 - 1.0
     }
 }
 
@@ -86,7 +85,7 @@ pub fn step(world: &mut World, dt: f32, dcrank: f32, rng: &mut Rng) {
             _ => {}
         }
         // sobras do ciclo anterior somem durante a admissão
-        if ch.stroke == Stroke::Intake && p.kind != GasKind::Fresh && rng.next() < 4.0 * dt {
+        if ch.stroke == Stroke::Intake && p.kind != GasKind::Fresh && rng.next_f32() < 4.0 * dt {
             dead.push(e);
             continue;
         }
@@ -105,7 +104,7 @@ pub fn step(world: &mut World, dt: f32, dcrank: f32, rng: &mut Rng) {
             let dist = (dx * dx + dh * dh).sqrt().max(1.0);
             p.vx += dx / dist * 700.0 * dt;
             p.vh += dh / dist * 700.0 * dt;
-            if dist < 9.0 || rng.next() < (lift * dcrank * 0.35).min(1.0) {
+            if dist < 9.0 || rng.next_f32() < (lift * dcrank * 0.35).min(1.0) {
                 dead.push(e);
                 continue;
             }
@@ -142,7 +141,7 @@ pub fn step(world: &mut World, dt: f32, dcrank: f32, rng: &mut Rng) {
         }
         let have = counts.get(&cyl).copied().unwrap_or(0);
         let expected = lift * dcrank * 34.0;
-        let mut n = expected as usize + usize::from(rng.next() < expected.fract());
+        let mut n = expected as usize + usize::from(rng.next_f32() < expected.fract());
         n = n.min(MAX_PER_CYLINDER.saturating_sub(have));
         for _ in 0..n {
             fresh.push(Particle {
@@ -150,7 +149,7 @@ pub fn step(world: &mut World, dt: f32, dcrank: f32, rng: &mut Rng) {
                 x: vx + rng.signed() * 9.0,
                 r: 0.97,
                 vx: rng.signed() * 40.0,
-                vh: -60.0 - rng.next() * 340.0,
+                vh: -60.0 - rng.next_f32() * 340.0,
                 kind: GasKind::Fresh,
             });
         }

@@ -1,7 +1,7 @@
 //! Sistemas de cinemática: atualizam o estado das peças a cada frame, em ordem.
 //! Cada um lê só o que o anterior já calculou.
 
-use crate::ecs::components::*;
+use crate::ecs::*;
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
 use std::f64::consts::{PI, TAU};

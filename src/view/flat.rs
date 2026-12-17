@@ -1,8 +1,6 @@
 //! Sistemas de desenho: leem componentes e desenham. Não alteram o mundo.
 
-use crate::ecs::components::*;
-use crate::ecs::cycle::Stroke;
-use crate::ecs::systems::kinematics::bump;
+use crate::ecs::*;
 use hecs::{Entity, World};
 use raylib::prelude::*;
 use std::f32::consts::{PI, TAU};

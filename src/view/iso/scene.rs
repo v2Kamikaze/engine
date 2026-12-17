@@ -1,9 +1,10 @@
 //! Converte as entidades do mundo numa malha 3D. Só lê; não altera o mundo.
 
 use super::mesh::{Caps, Dot, Facing, Mesh};
-use crate::ecs::components::*;
-use crate::view::flat::{DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON};
-use crate::ecs::systems::kinematics::bump;
+use crate::{
+    ecs::*,
+    view::flat::{DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON},
+};
 use hecs::{Entity, World};
 use raylib::prelude::*;
 use std::collections::{HashMap, HashSet};

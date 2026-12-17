@@ -1,25 +1,15 @@
-//! Simulador de motores: ECS (`hecs`) + `raylib`. Veja `docs/arquitetura.md` para o mapa das
-//! pastas.
-//!
-//! O motor é montado pelo configurador (painel à esquerda): `T` troca o tipo, esquerda/direita
-//! mudam o número de cilindros, ou clique nos botões. Também: `V` troca a vista, `espaco` pausa,
-//! cima/baixo mudam o RPM, `R` reseta a câmera, `Esc` sai.
-//!
-//! Linha de comando (opcional): `cargo run -- [linha|v|vr|w] [cilindros] [2d]`.
+//! Janela e laço principal do simulador. A biblioteca (`lib.rs`) tem o resto; veja `docs/arquitetura.md`.
 
-mod assembly;
-mod ecs;
-mod firing;
-mod layouts;
-mod library;
-mod parts;
-mod ui;
-mod view;
-
+use engine::{
+    assembly::{despawn_engine, AssemblyLine, EngineConfig},
+    ecs, engines,
+    library::Library,
+    ui::{self, configurator::Configurator},
+    view,
+};
 use hecs::World;
-use library::{Library, Loaded};
-use std::rc::Rc;
 use raylib::prelude::*;
+use std::rc::Rc;
 
 const WIN_W: i32 = 1000;
 const WIN_H: i32 = 760;
@@ -50,15 +40,16 @@ fn main() {
     let center = Vector2::new(500.0, 620.0);
     let mut world = World::new();
     // a busca da ignição pode demorar nos motores grandes: guarda o resultado de cada configuração
-    let mut library = Library::default();
-    let mut layout = initial_layout(&args);
-    let mut engine: Rc<Loaded> = library.get(layout);
-    // o clique que começou fora da interface é que gira a câmera (clicar nos botões não gira)
-    let mut dragging = false;
+    let mut library = Library::new(engines::registry());
+    let mut config = initial_config(&library, &args);
+    let mut configurator = Configurator::default();
+    let mut line: Rc<AssemblyLine> = library.get(&config);
     let mut rpm: f32 = 40.0;
     let mut paused = false;
-    let mut rng = ecs::systems::particles::Rng::new(0x9E37_79B9);
-    assembly::spawn(&mut world, &engine.spec, &engine.plan, center, rpm);
+    let mut rng = ecs::Rng::new(0x9E37_79B9);
+    // o clique que começou fora da interface é que gira a câmera (clicar nos botões não gira)
+    let mut dragging = false;
+    let mut engine = line.assemble(&mut world, center, rpm).expect("a linha foi validada ao ser construida");
 
     while !rl.window_should_close() {
         let dt = rl.get_frame_time();
@@ -68,12 +59,12 @@ fn main() {
         }
 
         // entrada
-        if ui::configurator::update(&rl, &mut layout) {
-            // o motor mudou: recria as entidades; a câmera continua onde estava
+        if configurator.update(&rl, library.registry(), &mut config) {
+            // o motor mudou: remove o antigo e monta o novo; a câmera continua onde estava
             iso.reset();
-            world.clear();
-            engine = library.get(layout);
-            assembly::spawn(&mut world, &engine.spec, &engine.plan, center, rpm);
+            despawn_engine(&mut world, engine);
+            line = library.get(&config);
+            engine = line.assemble(&mut world, center, rpm).expect("a linha foi validada ao ser construida");
         }
         if rl.is_key_pressed(KeyboardKey::KEY_V) {
             isometric = !isometric;
@@ -110,16 +101,16 @@ fn main() {
             changed = true;
         }
         if changed {
-            for s in world.query_mut::<&mut ecs::components::Spin>() {
+            for s in world.query_mut::<&mut ecs::Spin>() {
                 s.rpm = rpm;
             }
         }
 
         // simulação
         let sim_dt = if paused { 0.0 } else { dt };
-        ecs::systems::kinematics::step(&mut world, sim_dt);
+        ecs::kinematics::step(&mut world, sim_dt);
         let dcrank = sim_dt * rpm / 60.0 * std::f32::consts::TAU;
-        ecs::systems::particles::step(&mut world, sim_dt, dcrank, &mut rng);
+        ecs::particles::step(&mut world, sim_dt, dcrank, &mut rng);
 
         // desenho
         let mut d = rl.begin_drawing(&thread);
@@ -145,27 +136,25 @@ fn main() {
             Color::WHITE,
         );
 
-        ui::hud::draw(&mut d, &engine, rpm, paused);
-        ui::configurator::draw(&mut d, layout, &engine);
+        ui::hud::draw(&mut d, &line, rpm, paused);
+        configurator.draw(&mut d, library.registry(), &config, &line);
     }
 }
 
-/// Motor inicial: `[linha|v|vr|w] [cilindros]` da linha de comando; o que não valer cai no padrão.
-fn initial_layout(args: &[String]) -> layouts::Layout {
-    use layouts::catalog::Kind;
-    let kind = args
+/// Motor inicial: `[line|v|vr|w] [cilindros]` da linha de comando; o que não valer cai no padrão.
+fn initial_config(library: &Library, args: &[String]) -> EngineConfig {
+    let registry = library.registry();
+    let id = args
         .iter()
-        .find_map(|a| match a.as_str() {
-            "linha" | "line" => Some(Kind::Line),
-            "v" => Some(Kind::V),
-            "vr" => Some(Kind::Vr),
-            "w" => Some(Kind::W),
-            _ => None,
-        })
-        .unwrap_or(Kind::Line);
-    let wanted = args.iter().find_map(|a| a.parse::<usize>().ok());
-    wanted
-        .map(|n| layouts::Layout::new(kind, n))
-        .filter(|l| l.spec().is_ok())
-        .unwrap_or_else(|| kind.default_layout())
+        .find_map(|a| registry.designs().iter().map(|d| d.id()).find(|id| id == a ))
+        .unwrap_or("line");
+    let mut config = registry.default_config(id).expect("design do registro");
+    if let Some(n) = args.iter().find_map(|a| a.parse::<i32>().ok()) {
+        let mut wanted = config.clone();
+        wanted.params.set("cylinders", n);
+        if registry.build(&wanted).is_ok() {
+            config = wanted;
+        }
+    }
+    config
 }

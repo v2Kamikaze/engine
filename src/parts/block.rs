@@ -1,4 +1,4 @@
-use crate::ecs::components::*;
+use crate::ecs::*;
 use hecs::{Entity, World};
 
 /// Paredes do cilindro.
