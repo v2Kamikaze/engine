@@ -10,11 +10,10 @@
 //! Mouse: clicar nos botões.
 
 use super::widgets::{button, contains, panel, rect, wrapped, GOLD, RED, TEAL};
+use super::Layout;
 use crate::assembly::{AssemblyLine, EngineConfig, ParamSpec, Registry};
 use raylib::prelude::*;
 
-const PANEL: (i32, i32, i32, i32) = (16, 16, 264, 700);
-const TIMELINE: (i32, i32, i32, i32) = (300, 674, 510, 70);
 const PARAM_ROW: i32 = 62;
 
 /// Estado da interface do configurador (o motor escolhido fica com quem o usa).
@@ -24,30 +23,25 @@ pub struct Configurator {
     focus: usize,
 }
 
-/// Áreas ocupadas pelo configurador (para `ui::over_ui`).
-pub fn rects() -> Vec<Rectangle> {
-    vec![rect(PANEL.0, PANEL.1, PANEL.2, PANEL.3), rect(TIMELINE.0, TIMELINE.1, TIMELINE.2, TIMELINE.3)]
-}
-
-fn design_button(i: usize) -> Rectangle {
-    rect(PANEL.0 + 14, 56 + 40 * i as i32, PANEL.2 - 28, 34)
+fn design_button(p: Rectangle, i: usize) -> Rectangle {
+    rect(p.x as i32 + 14, p.y as i32 + 40 + 40 * i as i32, p.width as i32 - 28, 34)
 }
 
 /// `y` do primeiro parâmetro: abaixo dos botões de tipo e da descrição (reservada).
-fn params_top(design_count: usize) -> i32 {
-    56 + 40 * design_count as i32 + 96
+fn params_top(p: Rectangle, design_count: usize) -> i32 {
+    p.y as i32 + 40 + 40 * design_count as i32 + 96
 }
 
-fn param_y(design_count: usize, i: usize) -> i32 {
-    params_top(design_count) + PARAM_ROW * i as i32
+fn param_y(p: Rectangle, design_count: usize, i: usize) -> i32 {
+    params_top(p, design_count) + PARAM_ROW * i as i32
 }
 
-fn minus(design_count: usize, i: usize) -> Rectangle {
-    rect(PANEL.0 + 14, param_y(design_count, i) + 20, 44, 30)
+fn minus(p: Rectangle, design_count: usize, i: usize) -> Rectangle {
+    rect(p.x as i32 + 14, param_y(p, design_count, i) + 20, 44, 30)
 }
 
-fn plus(design_count: usize, i: usize) -> Rectangle {
-    rect(PANEL.0 + PANEL.2 - 14 - 44, param_y(design_count, i) + 20, 44, 30)
+fn plus(p: Rectangle, design_count: usize, i: usize) -> Rectangle {
+    rect(p.x as i32 + p.width as i32 - 14 - 44, param_y(p, design_count, i) + 20, 44, 30)
 }
 
 impl Configurator {
@@ -68,8 +62,9 @@ impl Configurator {
     }
 
     /// Lê teclado e mouse e altera `config`. Devolve `true` se o motor mudou.
-    pub fn update(&mut self, rl: &RaylibHandle, registry: &Registry, config: &mut EngineConfig) -> bool {
+    pub fn update(&mut self, rl: &RaylibHandle, layout: &Layout, registry: &Registry, config: &mut EngineConfig) -> bool {
         let before = config.clone();
+        let p = layout.configurator;
         let designs = registry.designs();
         let n = designs.len();
         let current = designs.iter().position(|d| d.id() == config.design).unwrap_or(0);
@@ -88,14 +83,14 @@ impl Configurator {
         }
         if rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT) {
             let m = rl.get_mouse_position();
-            if let Some(i) = (0..n).find(|&i| contains(design_button(i), m)) {
+            if let Some(i) = (0..n).find(|&i| contains(design_button(p, i), m)) {
                 self.select_design(registry, config, i);
             } else {
                 for i in 0..param_count {
-                    if contains(minus(n, i), m) {
+                    if contains(minus(p, n, i), m) {
                         self.focus = i;
                         self.step_param(registry, config, i, false);
-                    } else if contains(plus(n, i), m) {
+                    } else if contains(plus(p, n, i), m) {
                         self.focus = i;
                         self.step_param(registry, config, i, true);
                     }
@@ -106,26 +101,26 @@ impl Configurator {
     }
 
     /// Desenha o painel e a linha do tempo. `line` é a linha de montagem de `config`.
-    pub fn draw(&self, d: &mut RaylibDrawHandle, registry: &Registry, config: &EngineConfig, line: &AssemblyLine) {
-        let (x, _, w, _) = PANEL;
-        let inner = w - 28;
-        panel(d, rect(PANEL.0, PANEL.1, PANEL.2, PANEL.3), Some("CONFIGURATOR"));
+    pub fn draw(&self, d: &mut RaylibDrawHandle, layout: &Layout, registry: &Registry, config: &EngineConfig, line: &AssemblyLine) {
+        let p = layout.configurator;
+        let (x, inner) = (p.x as i32, p.width as i32 - 28);
+        panel(d, p, Some("CONFIGURATOR"));
 
         let designs = registry.designs();
         let n = designs.len();
         for (i, design) in designs.iter().enumerate() {
-            button(d, design_button(i), design.label(), design.id() == config.design, true);
+            button(d, design_button(p, i), design.label(), design.id() == config.design, true);
         }
         let design = registry.get(config.design).expect("design do registro");
-        wrapped(d, design.describe(), x + 14, 56 + 40 * n as i32 + 4, inner, 13, Color::GRAY);
+        wrapped(d, design.describe(), x + 14, p.y as i32 + 40 + 40 * n as i32 + 4, inner, 13, Color::GRAY);
 
         for (i, spec) in design.params().iter().enumerate() {
-            self.param_row(d, n, i, spec, config.params.get(spec.key));
+            self.param_row(d, p, n, i, spec, config.params.get(spec.key));
         }
 
         // ignição
         let plan = line.firing_plan();
-        let mut iy = param_y(n, design.params().len()) + 8;
+        let mut iy = param_y(p, n, design.params().len()) + 8;
         d.draw_text("FIRING", x + 14, iy, 14, GOLD);
         iy += 20;
         iy += wrapped(d, &format!("order {}", plan.order_text().replace('-', ", ")), x + 14, iy, inner, 14, Color::WHITE);
@@ -135,21 +130,21 @@ impl Configurator {
             iy += wrapped(d, &split, x + 14, iy, inner, 13, Color::LIGHTGRAY);
         }
         wrapped(d, plan.basis_text(), x + 14, iy, inner, 12, Color::GRAY);
-        d.draw_text("t: type  p: param  left/right: value", x + 14, PANEL.1 + PANEL.3 - 22, 12, Color::GRAY);
+        d.draw_text("t: type  p: param  left/right: value", x + 14, (p.y + p.height) as i32 - 22, 12, Color::GRAY);
 
-        timeline(d, line);
+        timeline(d, layout.timeline, line);
     }
 
-    fn param_row(&self, d: &mut RaylibDrawHandle, designs: usize, i: usize, spec: &ParamSpec, value: i32) {
-        let (x, w) = (PANEL.0, PANEL.2);
-        let y = param_y(designs, i);
+    fn param_row(&self, d: &mut RaylibDrawHandle, p: Rectangle, designs: usize, i: usize, spec: &ParamSpec, value: i32) {
+        let (x, w) = (p.x as i32, p.width as i32);
+        let y = param_y(p, designs, i);
         let label = if spec.unit.is_empty() { spec.label.to_uppercase() } else { format!("{} ({})", spec.label.to_uppercase(), spec.unit) };
         d.draw_text(&label, x + 14, y, 14, if i == self.focus { GOLD } else { Color::LIGHTGRAY });
         let rule = spec.rule();
         let rw = d.measure_text(&rule, 11);
         d.draw_text(&rule, x + w - 14 - rw, y + 2, 11, Color::GRAY);
-        button(d, minus(designs, i), "-", false, spec.next(value, false).is_some());
-        button(d, plus(designs, i), "+", false, spec.next(value, true).is_some());
+        button(d, minus(p, designs, i), "-", false, spec.next(value, false).is_some());
+        button(d, plus(p, designs, i), "+", false, spec.next(value, true).is_some());
         let text = value.to_string();
         let tw = d.measure_text(&text, 24);
         d.draw_text(&text, x + w / 2 - tw / 2, y + 23, 24, Color::WHITE);
@@ -157,9 +152,9 @@ impl Configurator {
 }
 
 /// Linha do tempo do ciclo de 720 graus com o instante de ignição de cada cilindro.
-fn timeline(d: &mut RaylibDrawHandle, line: &AssemblyLine) {
-    let (px, py, pw, ph) = TIMELINE;
-    panel(d, rect(px, py, pw, ph), None);
+fn timeline(d: &mut RaylibDrawHandle, area: Rectangle, line: &AssemblyLine) {
+    let (px, py, pw, ph) = (area.x as i32, area.y as i32, area.width as i32, area.height as i32);
+    panel(d, area, None);
     let period = line.firing_plan().period_deg as f32;
     d.draw_text(&format!("FIRINGS OVER {period:.0} DEG"), px + 10, py + 5, 11, Color::GRAY);
     let (x, w, y) = (px + 24, pw - 48, py + ph - 18);

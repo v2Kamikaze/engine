@@ -1,40 +1,36 @@
 //! HUD da simulação: título do motor, controles, legenda e RPM. O configurador fica em
 //! `configurator.rs`.
 
-use super::widgets::{centered, panel, rect, GOLD, RED, TEAL};
+use super::{
+    widgets::{centered, panel, GOLD, RED, TEAL},
+    Layout,
+};
 use crate::{assembly::AssemblyLine, ecu::revs::Revs};
 use raylib::prelude::*;
 
-const TITLE: (i32, i32, i32, i32) = (330, 16, 440, 84);
-const CONTROLS: (i32, i32, i32, i32) = (780, 16, 204, 182);
-const RPM_BOX: (i32, i32, i32, i32) = (826, 704, 148, 50);
-
-fn r(t: (i32, i32, i32, i32)) -> Rectangle {
-    rect(t.0, t.1, t.2, t.3)
-}
-
-/// Áreas ocupadas por este módulo (para `ui::over_ui`).
-pub fn rects() -> Vec<Rectangle> {
-    vec![r(TITLE), r(CONTROLS), r(RPM_BOX)]
-}
-
 /// Desenha o HUD por cima da cena.
-pub fn draw(d: &mut RaylibDrawHandle, line: &AssemblyLine, revs: &Revs, paused: bool, fps: u32) {
-    title(d, line);
-    fps_label(d, fps);
-    controls(d);
-    rpm_box(d, revs, paused);
+pub fn draw(d: &mut RaylibDrawHandle, layout: &Layout, line: &AssemblyLine, revs: &Revs, paused: bool, fps: u32) {
+    title(d, layout.title, line);
+    fps_label(d, layout.title, fps);
+    controls(d, layout.controls);
+    rpm_box(d, layout.rpm_box, revs, paused);
 }
 
 /// Título: nome e número de cilindros (a ignição fica no configurador).
-fn title(d: &mut RaylibDrawHandle, line: &AssemblyLine) {
-    panel(d, r(TITLE), None);
-    let cx = TITLE.0 + TITLE.2 / 2;
-    centered(d, &line.name().to_uppercase(), cx, TITLE.1 + 12, 34, GOLD);
-    centered(d, &line.units_text(), cx, TITLE.1 + 54, 16, Color::WHITE);
+fn title(d: &mut RaylibDrawHandle, area: Rectangle, line: &AssemblyLine) {
+    panel(d, area, None);
+    let cx = (area.x + area.width / 2.0) as i32;
+    let name = line.name().to_uppercase();
+    // o nome encolhe até caber no painel
+    let mut size = 34;
+    while size > 16 && d.measure_text(&name, size) as f32 > area.width - 24.0 {
+        size -= 2;
+    }
+    centered(d, &name, cx, area.y as i32 + 12 + (34 - size) / 2, size, GOLD);
+    centered(d, &line.units_text(), cx, area.y as i32 + 54, 16, Color::WHITE);
 }
 
-fn controls(d: &mut RaylibDrawHandle) {
+fn controls(d: &mut RaylibDrawHandle, area: Rectangle) {
     let lines = [
         ("up/down", "RPM (real)"),
         ("space", "pause"),
@@ -42,8 +38,8 @@ fn controls(d: &mut RaylibDrawHandle) {
         ("r", "camera"),
         ("esc", "quit"),
     ];
-    let (x, y, w, _) = CONTROLS;
-    panel(d, r(CONTROLS), Some("CONTROLS"));
+    let (x, y, w) = (area.x as i32, area.y as i32, area.width as i32);
+    panel(d, area, Some("CONTROLS"));
     for (i, (key, what)) in lines.iter().enumerate() {
         let ly = y + 40 + 18 * i as i32;
         d.draw_text(key, x + 14, ly, 14, GOLD);
@@ -59,20 +55,20 @@ fn controls(d: &mut RaylibDrawHandle) {
 
 /// RPM numérico, embaixo do medidor.
 /// Quadros por segundo, embaixo do título: verde a 55 ou mais, amarelo a 30 ou mais, vermelho abaixo.
-fn fps_label(d: &mut RaylibDrawHandle, fps: u32) {
+fn fps_label(d: &mut RaylibDrawHandle, title: Rectangle, fps: u32) {
     let color = match fps {
         55.. => TEAL,
         30..=54 => GOLD,
         _ => RED,
     };
-    centered(d, &format!("{fps} FPS"), TITLE.0 + TITLE.2 / 2, TITLE.1 + TITLE.3 + 6, 14, color);
+    centered(d, &format!("{fps} FPS"), (title.x + title.width / 2.0) as i32, (title.y + title.height) as i32 + 6, 14, color);
 }
 
-fn rpm_box(d: &mut RaylibDrawHandle, revs: &Revs, paused: bool) {
-    panel(d, r(RPM_BOX), None);
+fn rpm_box(d: &mut RaylibDrawHandle, area: Rectangle, revs: &Revs, paused: bool) {
+    panel(d, area, None);
     let label = if paused { "PAUSED".to_string() } else { format!("{:.0} RPM", revs.rpm()) };
-    let cx = RPM_BOX.0 + RPM_BOX.2 / 2;
-    centered(d, &label, cx, RPM_BOX.1 + 5, 22, RED);
+    let (cx, y) = ((area.x + area.width / 2.0) as i32, area.y as i32);
+    centered(d, &label, cx, y + 5, 22, RED);
     // a animação não acompanha o giro real
-    centered(d, &format!("animation x1/{:.0}", revs.slowdown()), cx, RPM_BOX.1 + 31, 12, Color::LIGHTGRAY);
+    centered(d, &format!("animation x1/{:.0}", revs.slowdown()), cx, y + 31, 12, Color::LIGHTGRAY);
 }

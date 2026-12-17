@@ -15,14 +15,14 @@ use std::rc::Rc;
 
 const WIN_W: i32 = 1000;
 const WIN_H: i32 = 760;
-/// Centro do motor na vista isométrica: a área livre à direita do configurador.
-const ENGINE_ORIGIN: Vector2 = Vector2 { x: 640.0, y: 400.0 };
 
 fn main() {
     let (mut rl, thread) = raylib::init()
         .size(WIN_W, WIN_H)
         .title("Engine - simulador de motores (ECS)")
+        .resizable()
         .build();
+    rl.set_window_min_size(ui::MIN_WINDOW.0, ui::MIN_WINDOW.1);
     rl.set_target_fps(60);
     // o Esc é tratado no laço (o padrão do raylib fecharia a janela de qualquer jeito)
     rl.set_exit_key(None);
@@ -51,8 +51,11 @@ fn main() {
             break;
         }
 
+        // a interface acompanha o tamanho da janela
+        let layout = ui::Layout::new(rl.get_screen_width() as f32, rl.get_screen_height() as f32);
+
         // entrada
-        if configurator.update(&rl, library.registry(), &mut config) {
+        if configurator.update(&rl, &layout, library.registry(), &mut config) {
             // o motor mudou: remove o antigo e monta o novo; a câmera continua onde estava
             iso.reset();
             despawn_engine(&mut world, engine);
@@ -60,7 +63,7 @@ fn main() {
             engine = line.assemble(&mut world, center, revs.visual_rpm()).expect("a linha foi validada ao ser construida");
         }
         if rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT) {
-            dragging = !ui::over_ui(rl.get_mouse_position());
+            dragging = !ui::over_ui(&layout, rl.get_mouse_position());
         }
         if !rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT) {
             dragging = false;
@@ -99,12 +102,12 @@ fn main() {
         // desenho
         let mut d = rl.begin_drawing(&thread);
         d.clear_background(view::palette::BG);
-        iso.render(&mut d, &world, WIN_W as f32, WIN_H as f32, ENGINE_ORIGIN);
-        view::gauge::rpm_gauge(revs.rpm(), &mut d, Vector2::new(900.0, 650.0), 52.0, view::gauge::LINE);
+        iso.render(&mut d, &world, layout.window.x, layout.window.y, layout.engine_origin);
+        view::gauge::rpm_gauge(revs.rpm(), &mut d, layout.gauge_center, layout.gauge_radius, view::gauge::LINE);
 
         let fps = d.get_fps();
-        ui::hud::draw(&mut d, &line, &revs, paused, fps);
-        configurator.draw(&mut d, library.registry(), &config, &line);
+        ui::hud::draw(&mut d, &layout, &line, &revs, paused, fps);
+        configurator.draw(&mut d, &layout, library.registry(), &config, &line);
     }
 }
 

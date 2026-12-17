@@ -168,6 +168,15 @@ O som sintetizado (módulo `audio/`: pulsos de disparo seguindo o plano de igni�
 8 bits) existiu nos commits `fc913c7` e `60bff68`; foi removido por enquanto e dá para recuperá-lo dali.
 No WSL ele precisava do pacote `libpulse0`.
 
+## Interface responsiva
+
+A janela pode ser redimensionada (mínimo 900x700, `ui::MIN_WINDOW`). `ui/layout.rs` calcula a posição de
+cada painel a cada quadro a partir do tamanho da janela (`Layout::new`): configurador na coluna da
+esquerda com a altura toda, controles em cima à direita, título no meio (o nome encolhe até caber),
+RPM e medidor embaixo à direita, linha do tempo embaixo no meio, e o motor centrado no que sobra.
+Configurador, HUD, câmera e o teste de "mouse sobre a interface" usam o mesmo `Layout`, sem constantes
+de posição. Os testes conferem que, em vários tamanhos, nenhum painel se sobrepõe nem sai da janela.
+
 ## Desempenho da vista 3D
 
 O carregador de `.vox` do raylib gera 2 triângulos para cada face exposta de cada voxel. `voxel_mesh.rs`
