@@ -84,7 +84,9 @@ fn the_output_is_finite_bounded_and_not_silent() {
             let signal = render(&mut synth, rpm, 1.0);
             assert!(signal.iter().all(|s| s.is_finite() && s.abs() <= 1.0), "{}: out of range at {rpm}", line.name());
             let rms = (signal.iter().map(|s| s * s).sum::<f32>() / signal.len() as f32).sqrt();
-            assert!(rms > 0.01, "{} at {rpm} rpm is silent (rms {rms})", line.name());
+            let peak = signal.iter().fold(0.0f32, |a, b| a.max(b.abs()));
+            assert!((0.04..0.5).contains(&rms), "{} at {rpm} rpm: rms {rms} (silent or too loud)", line.name());
+            assert!(peak < 0.95, "{} at {rpm} rpm clips (peak {peak})", line.name());
         }
     }
 }
@@ -109,14 +111,70 @@ fn zero_rpm_is_silence_and_fires_nothing() {
     assert_eq!(synth.fired(), 0);
 }
 
-/// O RPM muda aos poucos dentro do bloco: uma subida brusca de RPM não pode dar estalo (salto grande
-/// entre amostras vizinhas).
+/// O RPM muda aos poucos dentro do bloco: de 800 a 6000 RPM a taxa de disparo é a média das duas, não
+/// um degrau para nenhuma delas.
 #[test]
-fn a_sudden_rpm_change_does_not_click() {
+fn a_sudden_rpm_change_ramps_inside_the_block() {
     let mut synth = synth_of(&line_engine(4, Default::default()).unwrap());
     render(&mut synth, 800.0, 1.0);
+    let before = synth.fired();
     let mut chunk = vec![0.0; 2048];
     synth.fill(6000.0, &mut chunk);
-    let worst = chunk.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
-    assert!(worst < 0.8, "jump of {worst} between samples");
+    let seconds = 2048.0 / SAMPLE_RATE as f32;
+    let fired = (synth.fired() - before) as f32;
+    let at = |rpm: f32| synth.fire_rate_hz(rpm) * seconds;
+    let average = (at(800.0) + at(6000.0)) / 2.0;
+    assert!((fired - average).abs() <= 1.5, "{fired} firings in the block, a ramp gives about {average} (steps would give {} or {})", at(800.0), at(6000.0));
+}
+
+/// 8 bits: poucos degraus de amplitude, e cada amostra se repete `hold` vezes.
+#[test]
+fn the_sound_is_eight_bit() {
+    for (line, timbre) in [(line_engine(4, Default::default()).unwrap(), Timbre::PISTON), (rotary_engine(2).unwrap(), Timbre::ROTARY)] {
+        let mut synth = synth_of(&line);
+        render(&mut synth, 3000.0, 0.2);
+        let signal = render(&mut synth, 3000.0, 1.0);
+        let mut levels: Vec<i32> = signal.iter().map(|s| (s * timbre.levels as f32 / 2.0).round() as i32).collect();
+        for (s, l) in signal.iter().zip(&levels) {
+            assert!((s * timbre.levels as f32 / 2.0 - *l as f32).abs() < 1e-4, "{s} is not on a level");
+        }
+        levels.sort_unstable();
+        levels.dedup();
+        assert!(levels.len() as u32 <= timbre.levels + 1, "{} amplitude levels", levels.len());
+        // as amostras vêm em blocos de `hold` iguais (a troca só acontece nas fronteiras)
+        let changes = signal.windows(2).filter(|w| w[0] != w[1]).count();
+        assert!(changes <= signal.len() / timbre.hold as usize, "{changes} changes in {} samples with hold {}", signal.len(), timbre.hold);
+    }
+}
+
+/// Som grave: a energia abaixo de 600 Hz domina a acima de 1,5 kHz, em marcha lenta e em giro alto
+/// (a 7000 RPM o disparo de um 4 cilindros já é de 233 Hz, e o de um V8 de 467 Hz).
+#[test]
+fn the_sound_is_low() {
+    let band = |signal: &[f32], lo: u32, hi: u32| (lo..hi).step_by(10).map(|hz| magnitude(signal, hz as f32).powi(2)).sum::<f32>();
+    for line in [line_engine(4, Default::default()).unwrap(), v_engine(8, Default::default()).unwrap(), rotary_engine(2).unwrap()] {
+        for rpm in [800.0, 3000.0, 7000.0] {
+            let mut synth = synth_of(&line);
+            render(&mut synth, rpm, 0.3);
+            let signal = render(&mut synth, rpm, 0.5);
+            let (low, high) = (band(&signal, 20, 600), band(&signal, 1500, 4000));
+            assert!(low > 2.0 * high, "{} at {rpm} rpm: low {low}, high {high}", line.name());
+        }
+    }
+}
+
+/// Para ajustar o ganho: `cargo test levels_report -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn levels_report() {
+    for line in [line_engine(4, Default::default()).unwrap(), line_engine(6, Default::default()).unwrap(), v_engine(8, Default::default()).unwrap(), rotary_engine(2).unwrap()] {
+        for rpm in [800.0, 3000.0, 7000.0] {
+            let mut synth = synth_of(&line);
+            render(&mut synth, rpm, 0.3);
+            let s = render(&mut synth, rpm, 1.0);
+            let rms = (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+            let peak = s.iter().fold(0.0f32, |a, b| a.max(b.abs()));
+            println!("{:18} {rpm:5}: rms {rms:.3} peak {peak:.2}", line.name());
+        }
+    }
 }
