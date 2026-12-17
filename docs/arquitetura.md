@@ -8,7 +8,8 @@ o resto do programa não sabe qual contexto montou o motor.
 
 ```text
 src/
-  main.rs            janela, laço principal, teclas, HUD
+  main.rs            janela, laço principal, teclas; liga o configurador ao motor na tela
+  library.rs         motores já montados com a ignição calculada (cache por configuração)
   assembly.rs        EngineSpec + spawn: transforma uma especificação em entidades no World
   ecs/               núcleo, sem conhecer tipos de motor
     components.rs      dados puros (Frame, CrankPin, Cylinder, CamLobe, Valve, Particle...)
@@ -22,12 +23,15 @@ src/
   layouts/           contextos de motor: cada um leva nome, limites de cilindros, geometria,
                      regra de ignição e testes
     context.rs         trait Context, Limits, InvalidCount (o que todo contexto compartilha)
-    catalog.rs         Layout = contexto + nº de cilindros; teclas 1..8; testes de todo o catálogo
-    single_engine.rs   monocilíndrico e "só cabeçote"
+    catalog.rs         Layout = contexto + nº de cilindros; testes de toda contagem válida
     line_engine.rs     em linha
     v_engine.rs        V
     vr_engine.rs       VR (bloco estreito, duas colunas a 15°, cabeçote compartilhado)
     w_engine.rs        W = dois blocos VR (reaproveita vr_engine::block)
+  ui/                interface 2D sobre a simulação, sem regra de motor
+    widgets.rs         caixas, texto com quebra de linha e botões
+    configurator.rs    painel configurador: tipo de motor, cilindros, ignição e linha do tempo
+    hud.rs             título, controles, legenda e RPM
   view/              só desenha, sem regra de motor
     flat.rs            vista 2D pixel art, paleta e escala
     iso/               vista isométrica: mesh.rs (malha), scene.rs (monta), mod.rs (câmera)
@@ -54,7 +58,7 @@ define até onde ele pode ir:
 
 | Contexto | Regra | Efeito |
 |---|---|---|
-| monocilíndrico, em linha, VR | `OWN_PINS` | moente por cilindro: sempre uniforme |
+| em linha (inclui o monocilíndrico, com 1 cilindro), VR | `OWN_PINS` | moente por cilindro: sempre uniforme |
 | V, W | `SHARED_PINS` | moente compartilhado; aceita dividir até 30° |
 
 ### Moente dividido
@@ -66,11 +70,27 @@ A regra do contexto limita isso a 30°. Se nem assim fecha (V2 a 90°, V4 de 2 m
 fica **irregular**, como existem motores reais. É escolha de modelagem: não foi verificado como
 os motores reais resolvem o virabrequim.
 
+## Interface
+
+* Tudo numa tela só: o motor roda ao fundo e **muda na hora** conforme o configurador. Não há
+  lista de motores prontos nem tela separada; o motor é sempre o que o configurador montou.
+* **Configurador** (painel à esquerda, `ui/configurator.rs`): escolhe o tipo de motor (botões ou
+  tecla `T`) e o número de cilindros (`-`/`+` ou esquerda/direita), mostra a regra de contagem do
+  contexto, a ordem de ignição, o ritmo (uniforme ou irregular), o tamanho do moente dividido e,
+  embaixo, a linha do tempo dos 720° com o disparo de cada cilindro. O painel só lê `label`,
+  `describe`, `limits` e `default_cylinders` do `Context`: não conhece nenhum motor.
+* **HUD** (`ui/hud.rs`): título com o nome e o número de cilindros, controles, legenda das
+  válvulas e RPM. Clicar nos painéis não gira a câmera (`ui::over_ui`).
+* O monocilíndrico é o "em linha" com 1 cilindro; o antigo preset "só cabeçote" foi removido.
+* Linha de comando opcional: `cargo run -- [linha|v|vr|w] [cilindros] [2d]`.
+* Os textos são só ASCII porque a fonte padrão do raylib não tem acentos.
+
 ## Número de cilindros
 
 Cada contexto implementa `Context`: declara os seus `LIMITS` (mínimo, máximo, passo) e valida em `spec(n)`; um número
 fora da regra devolve `InvalidCount` com a mensagem da regra. Na janela, **esquerda/direita**
-mudam o número de cilindros do motor selecionado, andando só por contagens válidas.
+mudam o número de cilindros do motor, andando só por contagens válidas (o configurador faz o
+mesmo e mostra a regra).
 
 | Contexto | Contagens | Regra |
 |---|---|---|

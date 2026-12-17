@@ -60,11 +60,17 @@ pub fn spec(cylinders: usize) -> Result<EngineSpec, InvalidCount> {
 pub struct VrEngine;
 
 impl Context for VrEngine {
+    fn label(&self) -> &'static str {
+        "VR"
+    }
+    fn describe(&self) -> &'static str {
+        "Bloco estreito com duas colunas de cilindros a 15 graus e um unico cabecote compartilhado."
+    }
+    fn default_cylinders(&self) -> usize {
+        6
+    }
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
-    }
-    fn name(&self, n: usize) -> String {
-        name(n)
     }
     fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
         spec(n)

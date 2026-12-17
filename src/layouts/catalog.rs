@@ -2,14 +2,12 @@
 //! encaminha para o [`Context`] certo.
 
 use super::context::{Context, InvalidCount, Limits};
-use super::{line_engine, single_engine, v_engine, vr_engine, w_engine};
+use super::{line_engine, v_engine, vr_engine, w_engine};
 use crate::assembly::EngineSpec;
 
 /// Qual contexto de motor.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
-    Single,
-    HeadOnly,
     Line,
     V,
     Vr,
@@ -17,11 +15,30 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Todos os contextos, na ordem da tela de configuração.
+    pub const ALL: [Kind; 4] = [Kind::Line, Kind::V, Kind::Vr, Kind::W];
+
+    pub fn label(self) -> &'static str {
+        self.context().label()
+    }
+
+    pub fn describe(self) -> &'static str {
+        self.context().describe()
+    }
+
+    /// Limites de cilindros do contexto; `None` quando não é configurável.
+    pub fn limits(self) -> Option<Limits> {
+        self.context().limits()
+    }
+
+    /// Motor com o número de cilindros padrão do contexto.
+    pub fn default_layout(self) -> Layout {
+        Layout::new(self, self.context().default_cylinders())
+    }
+
     /// O contexto correspondente. Contexto novo = uma variante em [`Kind`] e uma linha aqui.
     fn context(self) -> &'static dyn Context {
         match self {
-            Kind::Single => &single_engine::SingleEngine,
-            Kind::HeadOnly => &single_engine::HeadOnlyEngine,
             Kind::Line => &line_engine::LineEngine,
             Kind::V => &v_engine::VEngine,
             Kind::Vr => &vr_engine::VrEngine,
@@ -43,28 +60,9 @@ impl Layout {
         Self { kind, cylinders }
     }
 
-    /// Os motores da demonstração, na ordem das teclas `1`..`8`.
-    pub fn catalog() -> Vec<Layout> {
-        use Kind::*;
-        vec![
-            Layout::new(Single, 1),
-            Layout::new(HeadOnly, 1),
-            Layout::new(V, 2),
-            Layout::new(Line, 4),
-            Layout::new(V, 4),
-            Layout::new(Vr, 6),
-            Layout::new(W, 8),
-            Layout::new(W, 12),
-        ]
-    }
-
-    pub fn name(&self) -> String {
-        self.kind.context().name(self.cylinders)
-    }
-
     /// Limites do contexto; `None` quando o número de cilindros não é configurável.
     pub fn limits(&self) -> Option<Limits> {
-        self.kind.context().limits()
+        self.kind.limits()
     }
 
     /// Mesmo contexto com o número de cilindros no passo seguinte da regra, se existir.
@@ -89,10 +87,10 @@ mod tests {
     use hecs::{Entity, World};
     use raylib::prelude::Vector2;
 
-    /// Todo motor do catálogo e toda contagem de cilindros que cada contexto aceita.
+    /// Toda contagem de cilindros que cada contexto aceita.
     fn all_specs() -> Vec<EngineSpec> {
-        let mut layouts = Layout::catalog();
-        for l in Layout::catalog() {
+        let mut layouts: Vec<Layout> = Kind::ALL.iter().map(|k| k.default_layout()).collect();
+        for l in layouts.clone() {
             let mut cur = l;
             while let Some(next) = cur.step_cylinders(true) {
                 layouts.push(next);
@@ -122,10 +120,12 @@ mod tests {
         assert_eq!(Layout::new(Kind::V, 4).step_cylinders(true), Some(Layout::new(Kind::V, 6)));
         assert_eq!(Layout::new(Kind::V, 2).step_cylinders(false), None);
         assert_eq!(Layout::new(Kind::W, 16).step_cylinders(true), None);
-        assert_eq!(Layout::new(Kind::Single, 1).step_cylinders(true), None);
+        assert_eq!(Layout::new(Kind::Line, 8).step_cylinders(true), None);
+        assert_eq!(Layout::new(Kind::Line, 1).step_cylinders(false), None);
+        assert_eq!(Layout::new(Kind::Line, 1).step_cylinders(true), Some(Layout::new(Kind::Line, 2)));
     }
 
-    /// Em todo motor do catálogo, nenhum par de cilindros dispara no mesmo instante.
+    /// Em todo motor configurável, nenhum par de cilindros dispara no mesmo instante.
     #[test]
     fn catalog_fires_one_cylinder_at_a_time() {
         for spec in all_specs() {

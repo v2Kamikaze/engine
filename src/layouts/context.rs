@@ -46,13 +46,17 @@ impl std::fmt::Display for InvalidCount {
     }
 }
 
-/// Um contexto de motor (em linha, V, VR, W...). Reúne **tudo** o que é dele: como se chama, quantos
-/// cilindros aceita e como o motor é montado, geometria e regra de ignição incluídas.
+/// Um contexto de motor (em linha, V, VR, W...). Reúne **tudo** o que é dele: como se descreve, quantos
+/// cilindros aceita e como o motor é montado (o nome vem no `EngineSpec`), geometria e regra de ignição incluídas.
 pub trait Context {
+    /// Rótulo curto do contexto para a tela de configuração (só ASCII: a fonte padrão não tem acentos).
+    fn label(&self) -> &'static str;
+    /// Descrição de uma ou duas frases do que o contexto modela (só ASCII).
+    fn describe(&self) -> &'static str;
+    /// Número de cilindros ao escolher o contexto na tela de configuração.
+    fn default_cylinders(&self) -> usize;
     /// Contagens de cilindros aceitas; `None` quando o motor não é configurável.
     fn limits(&self) -> Option<Limits>;
-    /// Nome para a interface, dado o número de cilindros.
-    fn name(&self, cylinders: usize) -> String;
     /// Monta o motor, validando o número de cilindros contra a regra do contexto.
     fn spec(&self, cylinders: usize) -> Result<EngineSpec, InvalidCount>;
 }

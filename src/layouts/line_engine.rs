@@ -15,7 +15,7 @@ use crate::parts::standard;
 pub const LIMITS: Limits = Limits { min: 1, max: 8, step: 1 };
 
 pub fn name(n: usize) -> String {
-    format!("em linha {n}")
+    if n == 1 { "monocilindrico".into() } else { format!("em linha {n}") }
 }
 
 /// `n` cilindros em linha, aspirados, 4 tempos.
@@ -34,11 +34,17 @@ pub fn spec(n: usize) -> Result<EngineSpec, InvalidCount> {
 pub struct LineEngine;
 
 impl Context for LineEngine {
+    fn label(&self) -> &'static str {
+        "Em linha"
+    }
+    fn describe(&self) -> &'static str {
+        "Cilindros no mesmo plano, um moente para cada. Com 1 cilindro e o monocilindrico. A ignicao sempre pode ser uniforme."
+    }
+    fn default_cylinders(&self) -> usize {
+        4
+    }
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
-    }
-    fn name(&self, n: usize) -> String {
-        name(n)
     }
     fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
         spec(n)

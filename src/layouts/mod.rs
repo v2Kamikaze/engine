@@ -4,8 +4,7 @@
 //! ```text
 //! layouts/
 //!   context.rs  interface `Context`, `Limits` e `InvalidCount` (o que todo contexto compartilha)
-//!   catalog.rs  `Layout` = contexto + nº de cilindros; teclas 1..8; testes de todo o catálogo
-//!   single_engine.rs  monocilíndrico e "só cabeçote"
+//!   catalog.rs  `Layout` = contexto + nº de cilindros; testes de toda contagem válida
 //!   line_engine.rs    cilindros em linha, um moente por cilindro
 //!   v_engine.rs       duas bancadas num V, cilindros opostos dividem o moente
 //!   vr_engine.rs      um bloco estreito com duas colunas a 15° e um cabeçote compartilhado
@@ -25,7 +24,6 @@
 pub mod catalog;
 pub mod context;
 pub mod line_engine;
-pub mod single_engine;
 pub mod v_engine;
 pub mod vr_engine;
 pub mod w_engine;

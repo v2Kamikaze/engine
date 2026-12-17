@@ -47,11 +47,17 @@ pub fn spec(n: usize) -> Result<EngineSpec, InvalidCount> {
 pub struct WEngine;
 
 impl Context for WEngine {
+    fn label(&self) -> &'static str {
+        "W"
+    }
+    fn describe(&self) -> &'static str {
+        "Dois blocos VR em V de 72 graus sobre o mesmo virabrequim. Total par de cilindros."
+    }
+    fn default_cylinders(&self) -> usize {
+        8
+    }
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
-    }
-    fn name(&self, n: usize) -> String {
-        name(n)
     }
     fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
         spec(n)

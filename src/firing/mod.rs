@@ -65,19 +65,37 @@ pub struct FiringPlan {
 }
 
 impl FiringPlan {
-    /// Texto curto para a interface.
-    pub fn summary(&self) -> String {
-        let order = self.order.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join("-");
-        let split = if self.split { format!("  |  moente dividido ate {} graus", self.max_split_deg.round()) } else { String::new() };
+    /// Ordem de ignição, ex.: `1-3-4-2`.
+    pub fn order_text(&self) -> String {
+        self.order.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join("-")
+    }
+
+    /// Ritmo dos disparos, ex.: `uniforme, 180 graus entre disparos` ou `irregular: 90/270 graus`.
+    pub fn rhythm_text(&self) -> String {
         if self.even {
-            format!("ignicao {}  |  {} graus entre disparos{}", order, self.intervals_deg.first().map_or(0.0, |v| v.round()), split)
+            format!("uniforme, {} graus entre disparos", self.intervals_deg.first().map_or(0.0, |v| v.round()))
         } else {
             let mut uniq: Vec<i32> = self.intervals_deg.iter().map(|v| v.round() as i32).collect();
             uniq.sort_unstable();
             uniq.dedup();
-            let list = uniq.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("/");
-            format!("ignicao {}  |  irregular: {} graus{}", order, list, split)
+            format!("irregular: {} graus", uniq.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("/"))
         }
+    }
+
+    /// Tamanho da divisão do moente, quando houve.
+    pub fn split_text(&self) -> Option<String> {
+        self.split.then(|| format!("moente dividido ate {} graus", self.max_split_deg.round()))
+    }
+
+    /// Resumo numa linha (usado nos testes, que o imprimem).
+    #[cfg(test)]
+    pub fn summary(&self) -> String {
+        let mut text = format!("ignicao {}  |  {}", self.order_text(), self.rhythm_text());
+        if let Some(split) = self.split_text() {
+            text.push_str("  |  ");
+            text.push_str(&split);
+        }
+        text
     }
 }
 

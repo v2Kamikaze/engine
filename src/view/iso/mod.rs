@@ -65,7 +65,8 @@ impl Iso {
     }
 
     /// Desenha em coordenadas da janela (a câmera do chamador faz a ampliação do pixel).
-    pub fn draw(&mut self, world: &hecs::World, d: &mut RaylibDrawHandle, win_w: f32, win_h: f32, pixel: f32) {
+    /// `origin` é o ponto da tela onde fica o centro do motor (a interface ocupa as bordas).
+    pub fn draw(&mut self, world: &hecs::World, d: &mut RaylibDrawHandle, win_w: f32, win_h: f32, origin: Vector2, pixel: f32) {
         let (yaw, pitch) = (self.yaw, self.pitch);
         let mesh: Mesh = scene::build(world);
 
@@ -82,7 +83,6 @@ impl Iso {
         let fit = self.fit.as_ref().unwrap();
         let (center3, scale) = (fit.center, fit.scale * self.zoom);
         let rot = |p: Vector3| rotate(p - center3, yaw, pitch);
-        let origin = Vector2::new(win_w * 0.5, win_h * 0.52);
         let snap = |v: f32| (v / pixel).round() * pixel;
         let to_screen = |r: Vector3| Vector2::new(snap(origin.x + r.x * scale), snap(origin.y - r.y * scale));
 

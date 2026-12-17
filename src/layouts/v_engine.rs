@@ -58,11 +58,17 @@ pub fn with_angle(name: String, pin_count: usize, v_angle_deg: f32) -> EngineSpe
 pub struct VEngine;
 
 impl Context for VEngine {
+    fn label(&self) -> &'static str {
+        "V"
+    }
+    fn describe(&self) -> &'static str {
+        "Duas bancadas em V a 90 graus; cada moente recebe um cilindro de cada bancada. Pode ficar irregular."
+    }
+    fn default_cylinders(&self) -> usize {
+        4
+    }
     fn limits(&self) -> Option<Limits> {
         Some(LIMITS)
-    }
-    fn name(&self, n: usize) -> String {
-        name(n)
     }
     fn spec(&self, n: usize) -> Result<EngineSpec, InvalidCount> {
         spec(n)
