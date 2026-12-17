@@ -28,6 +28,7 @@ src/
       rotary_gas.rs      o gás da câmara do rotativo (a outra)
       rng.rs             gerador pseudoaleatório
   data/              leitura dos arquivos de dados (engines.rs, rotors.rs)
+  audio/             som do motor: synth.rs (síntese, sem raylib) e output.rs (stream do raylib)
   parts/             peças que mais de um motor usa (Spec + spawn)
     geometry.rs        Geometry (builder): diâmetro, curso, biela, folga
     block.rs crank.rs cylinder.rs piston.rs
@@ -160,6 +161,20 @@ por pulsos). O que depende da forma da câmara é um `ChamberSpace`: `PistonSpac
 `RotarySpace` (rotor). Um tipo novo de câmara implementa o trait e entra em `gas::step`.
 Testes: `engines/gas_tests.rs` (limites, ausência de mistura fresca na expansão, esvaziamento no
 escape) e os de `gas.rs` (regras).
+
+## Som
+
+`audio/synth.rs` sintetiza o som a partir do plano de ignição e do RPM **real** (o da animação é
+comprimido e não serve para o som). Cada disparo de `FiringPlan::fire_deg` solta um pulso de
+escapamento (senoide amortecida no corpo do escape, com harmônica e ruído), então a frequência de
+disparo é `RPM / 60 × disparos por volta` e sobe com o giro; motores de ignição irregular soam
+irregulares. Há um chiado de admissão que cresce com o RPM e o volume sobe com o giro. O timbre vem do
+ciclo (`Timbre::PISTON` e `Timbre::ROTARY`); as frequências e decaimentos são escolhas do modelo, não
+medidas. `audio/output.rs` alimenta um stream do raylib (blocos de 2048 amostras, 44,1 kHz, mono); sem
+placa de som o programa avisa (`sem som`) e segue mudo. Tecla `M` liga e desliga; a pausa silencia.
+Os testes (`audio/tests.rs`) conferem a contagem de disparos por RPM em 5 motores, que o tom é o da
+frequência de disparo e sobe com o RPM, que a saída é finita e limitada, e que não há estalo numa
+mudança brusca de RPM. Eles não conferem como o som **soa**.
 
 ## Parâmetros
 

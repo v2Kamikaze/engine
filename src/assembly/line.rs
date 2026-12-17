@@ -30,6 +30,11 @@ impl AssemblyLine {
         &self.name
     }
 
+    /// O ciclo do motor (4 tempos ou rotativo).
+    pub fn cycle(&self) -> Cycle {
+        self.cycle
+    }
+
     pub fn cylinder_count(&self) -> usize {
         self.slots.len()
     }

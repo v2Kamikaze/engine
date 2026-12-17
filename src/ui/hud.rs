@@ -39,6 +39,7 @@ fn controls(d: &mut RaylibDrawHandle) {
         ("space", "pause"),
         ("mouse", "orbit, zoom"),
         ("r", "camera"),
+        ("m", "sound on/off"),
         ("esc", "quit"),
     ];
     let (x, y, w, _) = CONTROLS;

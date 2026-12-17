@@ -2,6 +2,7 @@
 
 use engine::{
     assembly::{despawn_engine, AssemblyLine, EngineConfig},
+    audio::EngineSound,
     ecs,
     ecu::Revs,
     engines,
@@ -38,6 +39,15 @@ fn main() {
     let mut configurator = Configurator::default();
     let mut line: Rc<AssemblyLine> = library.get(&config);
     let mut revs = Revs::default();
+    // sem placa de som a simulação segue, só que muda
+    let audio = match RaylibAudio::init_audio_device() {
+        Ok(audio) => Some(audio),
+        Err(e) => {
+            eprintln!("sem som: {e}");
+            None
+        }
+    };
+    let mut sound = audio.as_ref().map(|a| EngineSound::new(a, line.firing_plan(), line.cycle()));
     let mut paused = false;
     let mut rng = ecs::Rng::new(0x9E37_79B9);
     // o clique que começou fora da interface é que gira a câmera (clicar nos botões não gira)
@@ -57,6 +67,9 @@ fn main() {
             iso.reset();
             despawn_engine(&mut world, engine);
             line = library.get(&config);
+            if let Some(sound) = &mut sound {
+                sound.set_engine(line.firing_plan(), line.cycle());
+            }
             engine = line.assemble(&mut world, center, revs.visual_rpm()).expect("a linha foi validada ao ser construida");
         }
         if rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT) {
@@ -75,6 +88,11 @@ fn main() {
         }
         if rl.is_key_pressed(KeyboardKey::KEY_R) {
             iso.reset_camera();
+        }
+        if rl.is_key_pressed(KeyboardKey::KEY_M)
+            && let Some(sound) = &mut sound
+        {
+            sound.toggle();
         }
         if rl.is_key_pressed(KeyboardKey::KEY_SPACE) {
             paused = !paused;
@@ -95,6 +113,11 @@ fn main() {
         ecs::kinematics::step(&mut world, sim_dt);
         let dcrank = sim_dt * revs.visual_rpm() / 60.0 * std::f32::consts::TAU;
         ecs::gas::step(&mut world, sim_dt, dcrank, &mut rng);
+
+        // o som segue o RPM real, não o da animação
+        if let Some(sound) = &mut sound {
+            sound.update(revs.rpm(), paused);
+        }
 
         // desenho
         let mut d = rl.begin_drawing(&thread);
