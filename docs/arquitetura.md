@@ -41,8 +41,16 @@ src/
     tests.rs           testes de todo motor e toda contagem válida
   ui/                interface 2D sobre a simulação, sem regra de motor
     widgets.rs hud.rs configurator.rs
-  view/              só desenha: flat.rs (2D) e iso/ (isométrica: malha, câmera e raster.rs, um
-                     rasterizador por software com z-buffer na resolução do pixel de arte)
+  view/              só desenha: flat.rs (2D, pixel art) e iso/ (3D com peças de voxel):
+                     assets.rs (carrega os .vox e o shader), painter.rs (peça ao longo de um
+                     cilindro, de um eixo ou entre dois pontos), scene.rs (componentes -> peças),
+                     camera.rs (orbital), matrix.rs
+assets/
+  models/            .vox: cylinder, half_tube, cube, piston, lobe (gerados por tools/make_models.py)
+  shaders/           lit.vs e lit.fs: luz direcional simples sobre a cor do voxel
+tools/               make_models.py, voxel.py: escrevem os .vox (podem ser trocados por modelos
+                     feitos à mão no MagicaVoxel, com o mesmo nome)
+examples/            model_viewer.rs: confere um .vox
 ```
 
 ## A esteira

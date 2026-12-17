@@ -1,9 +1,19 @@
-//! Vista isométrica: projeta a malha 3D em ortográfica, sombreia em poucos tons e rasteriza
-//! por software com z-buffer, na resolução baixa da cena (o pixel de arte). A ordem de desenho
-//! não importa: cada pixel fica com a superfície mais próxima.
+//! Vista isométrica: o motor é montado com peças de voxel (`assets/models/*.vox`), esticadas ao
+//! tamanho de cada peça do mundo, e desenhado pela câmera 3D ortográfica do raylib, com
+//! profundidade de verdade e luz de um shader (`assets/shaders`).
+//!
+//! * `assets`: carrega os modelos e o shader, e desenha uma peça numa posição e tamanho.
+//! * `painter`: atalhos para peças ao longo de um cilindro, de um eixo ou entre dois pontos.
+//! * `scene`: converte os componentes do motor em peças. É o único que conhece o motor.
+//! * `camera`: câmera orbital e enquadramento.
+//! * `matrix`: a matriz de posição de cada peça.
+//!
+//! Trocar o visual é trocar os arquivos `.vox` (ver `tools/make_models.py`), sem mexer no código.
 
-mod mesh;
-mod raster;
+mod assets;
+mod camera;
+mod matrix;
+mod painter;
 mod renderer;
 mod scene;
 

@@ -5,8 +5,8 @@ edition = "2024"
 
 [dependencies]
 hecs = "0.11.4"
-raylib = { version = "6.0.0", features = ["SUPPORT_IMAGE_GENERATION"] }
+raylib = "6.0.0"
 
-# O rasterizador por software é CPU puro: sem otimização o `cargo run` fica várias vezes mais lento.
-[profile.dev]
+# Dependências otimizadas (inclui o raylib, em C): sem isso o `cargo run` fica várias vezes mais lento.
+[profile.dev.package."*"]
 opt-level = 2

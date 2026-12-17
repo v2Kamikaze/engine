@@ -20,26 +20,17 @@ fn main() {
     let (mut rl, thread) = raylib::init()
         .size(WIN_W, WIN_H)
         .title("Engine - simulador de motores (ECS)")
-        .msaa_4x()
         .build();
     rl.set_target_fps(60);
     // o Esc é tratado no laço (o padrão do raylib fecharia a janela de qualquer jeito)
     rl.set_exit_key(None);
 
-    // A cena é desenhada numa textura pequena e ampliada sem suavização: efeito pixel art.
+    // A vista 2D é desenhada numa textura pequena e ampliada sem suavização: efeito pixel art.
     let (low_w, low_h) = ((WIN_W / view::flat::PIXEL) as u32, (WIN_H / view::flat::PIXEL) as u32);
     let mut scene = rl.load_render_texture(&thread, low_w, low_h).expect("falha ao criar a textura da cena");
     scene.set_texture_filter(&thread, TextureFilter::TEXTURE_FILTER_POINT);
     let camera = view::flat::camera(low_w, low_h);
-    // vista isométrica: coordenadas da janela, ampliadas só pelo pixel
-    let iso_camera = Camera2D { offset: Vector2::zero(), target: Vector2::zero(), rotation: 0.0, zoom: 1.0 / view::flat::PIXEL as f32 };
-    let mut iso = view::iso::Iso::new(low_w as usize, low_h as usize, view::flat::PIXEL as f32);
-    let mut iso_tex = {
-        let blank = Image::gen_image_color(low_w as i32, low_h as i32, view::flat::BG);
-        let t = rl.load_texture_from_image(&thread, &blank).expect("falha ao criar a textura da vista isometrica");
-        t.set_texture_filter(&thread, TextureFilter::TEXTURE_FILTER_POINT);
-        t
-    };
+    let mut iso = view::iso::Iso::new(&mut rl, &thread).expect("falha ao carregar os modelos e o shader (assets/)");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut isometric = !args.iter().any(|a| a == "2d");
 
@@ -121,28 +112,25 @@ fn main() {
         // desenho
         let mut d = rl.begin_drawing(&thread);
         d.clear_background(view::flat::BG);
-        {
-            let mut tm = d.begin_texture_mode(&thread, &mut scene);
-            tm.clear_background(view::flat::BG);
-            if isometric {
-                iso.render(&world, WIN_W as f32, WIN_H as f32, ENGINE_ORIGIN);
-                iso_tex.update_texture(iso.pixels()).expect("o quadro isometrico tem o tamanho da textura");
-                tm.draw_texture(&iso_tex, 0, 0, Color::WHITE);
-                let mut cam = tm.begin_mode2D(iso_camera);
-                view::flat::rpm_gauge(&world, &mut cam, Vector2::new(900.0, 650.0), 52.0, view::flat::PIXEL as f32);
-            } else {
+        if isometric {
+            iso.render(&mut d, &world, WIN_W as f32, WIN_H as f32, ENGINE_ORIGIN);
+            view::flat::rpm_gauge(&world, &mut d, Vector2::new(900.0, 650.0), 52.0, view::flat::PIXEL as f32);
+        } else {
+            {
+                let mut tm = d.begin_texture_mode(&thread, &mut scene);
+                tm.clear_background(view::flat::BG);
                 let mut cam = tm.begin_mode2D(camera);
                 view::flat::draw(&world, &mut cam, low_w, low_h);
             }
+            d.draw_texture_pro(
+                &scene,
+                Rectangle::new(0.0, 0.0, low_w as f32, -(low_h as f32)), // textura de render vem invertida em Y
+                Rectangle::new(0.0, 0.0, (low_w as i32 * view::flat::PIXEL) as f32, (low_h as i32 * view::flat::PIXEL) as f32),
+                Vector2::zero(),
+                0.0,
+                Color::WHITE,
+            );
         }
-        d.draw_texture_pro(
-            &scene,
-            Rectangle::new(0.0, 0.0, low_w as f32, -(low_h as f32)), // textura de render vem invertida em Y
-            Rectangle::new(0.0, 0.0, (low_w as i32 * view::flat::PIXEL) as f32, (low_h as i32 * view::flat::PIXEL) as f32),
-            Vector2::zero(),
-            0.0,
-            Color::WHITE,
-        );
 
         ui::hud::draw(&mut d, &line, rpm, paused);
         configurator.draw(&mut d, library.registry(), &config, &line);
