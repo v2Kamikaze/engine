@@ -65,6 +65,50 @@ def lobe():
     return m
 
 
+def turbo():
+    """Turbo, 28 x 28 x 40, eixo no z do voxel e tudo concêntrico (sem desvio para nenhum lado). A boca do
+    compressor fica em z = 0 (oca, para ver a roda por dentro) e a saída da turbina em z = 40. Do compressor
+    para a turbina: boca, carcaça do compressor (cor 1, clara) com um anel de reforço, cubo central com
+    duas nervuras (cor 2) e carcaça da turbina (cor 3, escura) com o tubo de saída."""
+    m = Model(28, 28, 40)
+    c = 14
+    # boca do compressor: tubo de raio 8, parede 2,5, oco até a roda
+    m.cylinder_z(c, c, 8.0, 0, 5, 1, inner=5.5)
+    # carcaça do compressor, com um anel de reforço no meio
+    m.cylinder_z(c, c, 11.0, 5, 17, 1)
+    m.cylinder_z(c, c, 13.0, 10, 12, 1)
+    # cubo central e nervuras
+    m.cylinder_z(c, c, 6.0, 17, 24, 2)
+    for z in (18, 22):
+        m.cylinder_z(c, c, 8.0, z, z + 1, 2)
+    # carcaça da turbina, com o anel de reforço, e o tubo de saída (oco)
+    m.cylinder_z(c, c, 11.0, 24, 36, 3)
+    m.cylinder_z(c, c, 13.0, 28, 30, 3)
+    m.cylinder_z(c, c, 7.0, 36, 40, 3, inner=4.5)
+    # fundo da boca: o furo da roda
+    m.cylinder_z(c, c, 5.5, 5, 6, 2)
+    return m
+
+
+def turbo_wheel():
+    """Roda do compressor, 12 x 12 x 4: cubo de raio 2,5 e seis pás finas até o raio 5,5. Gira em z."""
+    import math
+    m = Model(12, 12, 4)
+    c = 6
+    m.cylinder_z(c, c, 2.5, 0, 4, 2)
+    for k in range(6):
+        a = k * math.pi / 3
+        for i in range(10, 56):
+            r = i / 10.0
+            # a pá encosta o cubo e se curva um pouco
+            t = a + 0.25 * (r / 5.5)
+            m.set(int(c + r * math.cos(t)), int(c + r * math.sin(t)), 0, 1)
+            m.set(int(c + r * math.cos(t)), int(c + r * math.sin(t)), 1, 1)
+            m.set(int(c + r * math.cos(t)), int(c + r * math.sin(t)), 2, 3 if r > 4.5 else 1)
+            m.set(int(c + r * math.cos(t)), int(c + r * math.sin(t)), 3, 3 if r > 4.5 else 1)
+    return m
+
+
 # ---- rotativo: mesmas fórmulas de src/ecs/wankel.rs (13B: R 105, e 15, flecha 16) ----
 R, E, SAGITTA = 105.0, 15.0, 16.0
 UNIT = 3.0  # unidades do mundo por voxel nos modelos do rotativo
@@ -157,6 +201,6 @@ def housing():
 
 
 os.makedirs(OUT, exist_ok=True)
-for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe), ("rotor", rotor), ("housing", housing)]:
+for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe), ("rotor", rotor), ("housing", housing), ("turbo", turbo), ("turbo_wheel", turbo_wheel)]:
     make().save(os.path.join(OUT, name + ".vox"), PALETTE)
 print("ok")

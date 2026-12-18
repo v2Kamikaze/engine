@@ -20,7 +20,7 @@ const TITLE_H: f32 = 84.0;
 const TIMELINE_MAX_W: f32 = 510.0;
 const TIMELINE_H: f32 = 70.0;
 const PERF_MAX_W: f32 = 560.0;
-const PERF_H: f32 = 150.0;
+const PERF_H: f32 = 168.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
@@ -37,6 +37,8 @@ pub struct Layout {
     pub gauge_radius: f32,
     /// Ponto da janela onde fica o centro do motor.
     pub engine_origin: Vector2,
+    /// O menor lado da área livre para o motor, em pixels: o motor é enquadrado para caber nela.
+    pub engine_fit: f32,
 }
 
 impl Layout {
@@ -62,8 +64,10 @@ impl Layout {
         let perf = Rectangle::new(left, timeline.y - 10.0 - PERF_H, perf_w, PERF_H);
 
         let (top, bottom) = (title.y + title.height + 20.0, perf.y);
-        let engine_origin = Vector2::new((left + width - MARGIN) / 2.0, (top + bottom) / 2.0 + 10.0);
-        Self { window: Vector2::new(width, height), configurator, title, controls, specs, timeline, perf, rpm_box, gauge_center, gauge_radius: GAUGE_RADIUS, engine_origin }
+        // o motor cabe entre o configurador e a coluna da direita, acima do desempenho
+        let engine_origin = Vector2::new((left + right) / 2.0, (top + bottom) / 2.0);
+        let engine_fit = (right - left).min(bottom - top);
+        Self { window: Vector2::new(width, height), configurator, title, controls, specs, timeline, perf, rpm_box, gauge_center, gauge_radius: GAUGE_RADIUS, engine_origin, engine_fit }
     }
 
     /// Áreas ocupadas por painéis (o mouse sobre elas não gira a câmera).

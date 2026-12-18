@@ -5,6 +5,7 @@
 //! * `assets`: carrega os modelos e o shader, e desenha uma peça numa posição e tamanho.
 //! * `painter`: atalhos para peças ao longo de um cilindro, de um eixo ou entre dois pontos.
 //! * `scene`: converte os componentes do motor em peças. É o único que conhece o motor.
+//! * `turbo`: o turbo ao lado do motor, quando há.
 //! * `camera`: câmera orbital e enquadramento.
 //! * `matrix`: a matriz de posição de cada peça.
 //!
@@ -17,6 +18,7 @@ mod painter;
 mod renderer;
 mod rotary;
 mod scene;
+mod turbo;
 mod voxel_mesh;
 
 pub use renderer::Iso;

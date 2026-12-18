@@ -41,6 +41,14 @@ fn cyl_of(world: &World, e: Entity) -> Option<Cyl> {
 
 /// Os pontos que delimitam o motor, para enquadrar a câmera.
 pub fn bounds(world: &World) -> impl Iterator<Item = Vector3> {
+    let mut points = engine_points(world);
+    let turbo = super::turbo::bounds(world, &points);
+    points.extend(turbo);
+    points.into_iter()
+}
+
+/// Os pontos do motor sem o turbo, que se posiciona em volta deles.
+fn engine_points(world: &World) -> Vec<Vector3> {
     let mut points = Vec::new();
     for (f, c) in world.query::<(&Frame, &Cylinder)>().iter() {
         for h in [0.0, c.deck_h + 80.0] {
@@ -58,7 +66,7 @@ pub fn bounds(world: &World) -> impl Iterator<Item = Vector3> {
         }
     }
     points.extend(super::rotary::bounds(world));
-    points.into_iter()
+    points
 }
 
 pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
@@ -76,6 +84,7 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
     }
 
     super::rotary::draw(world, p);
+    super::turbo::draw(world, p, &engine_points(world));
     cylinders(world, p, &walls);
     pistons_and_rods(world, p);
     heads_and_valves(world, p, &heads, &kinds);

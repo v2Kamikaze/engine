@@ -46,6 +46,17 @@ pub struct Spin {
     pub rpm: f32,
 }
 
+/// O turbo: só visual (o efeito nos números está em `ecu::performance`). A roda gira a `speed_rpm`,
+/// que a janela ajusta pela pressão de turbo de agora; `scale` é o diâmetro de referência do motor.
+pub struct Turbocharger {
+    pub scale: f32,
+    /// Folga entre a caixa que a vista mede do motor e o turbo: o motor passa dessa caixa (blocos, cabeçotes).
+    pub gap: f32,
+    /// Ângulo da roda, rad.
+    pub angle: f32,
+    pub speed_rpm: f32,
+}
+
 /// Gira em função de outro `Rotor`: `angle = source.angle * ratio + offset`.
 /// (Comando de válvulas = ratio 0.5 do virabrequim. Pode virar engrenagem, correia, etc.)
 pub struct Geared {

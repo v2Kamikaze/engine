@@ -196,6 +196,16 @@ carcaça. A relação de compressão é um valor do modelo (não muda o desenho:
 Só os passos 2, 3 e 4 são identidades; **eficiência volumétrica, fator de rendimento, atrito, lambda
 e MAP são escolhas do modelo** (`data/ecu/tune.toml`, cada número com proveniência `source:`,
 `model:` ou `memory:`, exigida por teste). Nenhum foi calibrado contra a curva de um motor real.
+**Turbo** (parâmetro `boost`, 0,0 a 2,0 bar, em todos os motores; 0 = aspirado): com a borboleta
+aberta, o coletor sobe de `wot` até `atmosfera + pressão` entre `spool_start` e `spool_full` RPM. O ar
+sai do compressor aquecido (`T2 = T1·(1 + (PR^((γ−1)/γ) − 1)/η_c)`), o intercooler devolve parte, e
+isso entra na densidade. O escape ganha contrapressão (`PMEP`), e a detonação tira rendimento
+`knock_slope·CR·(PR−1)`: mais compressão com a mesma pressão rende menos. O compressor não rouba potência do eixo.
+O turbo também aparece: `assets/models/turbo.vox` (compressor, cubo e turbina, gerado em `tools/make_models.py`)
+e `turbo_wheel.vox` (a roda do compressor, que gira mais rápido quanto mais pressão); a estação
+`TurbochargerStation` é acrescentada pela própria linha quando `boost > 0`, e a vista (`view/iso/turbo.rs`)
+o põe ao lado do motor. A câmera agora enquadra o motor na área livre entre os painéis (`Layout::engine_fit`).
+
 O painel PERFORMANCE mostra os números e as curvas de torque e potência, com o RPM de agora marcado.
 
 ## Interface responsiva

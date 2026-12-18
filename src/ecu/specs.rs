@@ -21,6 +21,8 @@ pub struct PistonSpecs {
     pub rod: f32,
     /// Relação de compressão: (volume deslocado + volume da câmara) / volume da câmara.
     pub compression: f32,
+    /// Pressão de turbo desejada, kPa acima da atmosfera (0 = aspirado, sem turbo).
+    pub boost_kpa: f32,
 }
 
 impl PistonSpecs {
@@ -77,6 +79,8 @@ pub struct RotarySpecs {
     pub width: f32,
     /// Relação de compressão (volume máximo / volume mínimo da câmara).
     pub compression: f32,
+    /// Pressão de turbo desejada, kPa acima da atmosfera (0 = aspirado, sem turbo).
+    pub boost_kpa: f32,
 }
 
 impl RotarySpecs {
@@ -133,6 +137,14 @@ impl Specs {
             Specs::Rotary(r) => r.compression,
         }
     }
+
+    /// Pressão de turbo desejada, kPa acima da atmosfera (0 = aspirado).
+    pub fn boost_kpa(&self) -> f32 {
+        match self {
+            Specs::Piston(p) => p.boost_kpa,
+            Specs::Rotary(r) => r.boost_kpa,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -140,7 +152,7 @@ mod tests {
     use super::*;
 
     fn piston(cylinders: usize, bore: f32, stroke: f32, rod: f32, compression: f32) -> PistonSpecs {
-        PistonSpecs { cylinders, bore, stroke, rod, compression }
+        PistonSpecs { cylinders, bore, stroke, rod, compression, boost_kpa: 0.0 }
     }
 
     fn close(a: f32, b: f32, rel: f32) -> bool {
@@ -214,7 +226,7 @@ mod tests {
     /// 13B: R = 105, e = 15, b = 80 (Wikipedia): 654,7 cc por rotor; 1,3 L, 2,6 L e 3,9 L com 2 rotores.
     #[test]
     fn the_13b_matches_the_published_displacement() {
-        let r = RotarySpecs { rotors: 2, r: 105.0, e: 15.0, width: 80.0, compression: 9.0 };
+        let r = RotarySpecs { rotors: 2, r: 105.0, e: 15.0, width: 80.0, compression: 9.0, boost_kpa: 0.0 };
         assert!(close(r.chamber_volume() / CC, 654.7, 1e-3), "{}", r.chamber_volume() / CC);
         assert!(close(r.displacement_cc(), 1309.0, 1e-3));
         assert!(close(r.equivalent_cc(), 2618.0, 1e-3));
@@ -224,7 +236,7 @@ mod tests {
 
     #[test]
     fn rotary_displacement_scales_with_each_dimension() {
-        let base = RotarySpecs { rotors: 2, r: 105.0, e: 15.0, width: 80.0, compression: 9.0 };
+        let base = RotarySpecs { rotors: 2, r: 105.0, e: 15.0, width: 80.0, compression: 9.0, boost_kpa: 0.0 };
         for (a, b) in [(RotarySpecs { r: 210.0, ..base }, 2.0), (RotarySpecs { e: 30.0, ..base }, 2.0), (RotarySpecs { width: 160.0, ..base }, 2.0), (RotarySpecs { rotors: 3, ..base }, 1.5)] {
             assert!(close(a.displacement_cc(), b * base.displacement_cc(), 1e-5));
         }

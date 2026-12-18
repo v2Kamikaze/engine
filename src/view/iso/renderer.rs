@@ -33,10 +33,10 @@ impl Iso {
     }
 
     /// Desenha o motor. `origin` é o ponto da janela onde fica o centro do motor (a interface
-    /// ocupa as bordas).
-    pub fn render(&mut self, d: &mut impl RaylibDraw, world: &hecs::World, win_w: f32, win_h: f32, origin: Vector2) {
+    /// ocupa as bordas) e `fit_px` o menor lado da área livre, para o motor caber nela.
+    pub fn render(&mut self, d: &mut impl RaylibDraw, world: &hecs::World, win_w: f32, win_h: f32, origin: Vector2, fit_px: f32) {
         self.camera.fit_once(scene::bounds(world));
-        let camera = self.camera.camera(win_w, win_h, origin);
+        let camera = self.camera.camera(win_w, win_h, origin, fit_px);
         d.clear_background(BG);
         let mut d3 = d.begin_mode3D(camera);
         let view = camera.position - camera.target;

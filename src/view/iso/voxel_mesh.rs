@@ -204,7 +204,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     const MODELS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/models");
-    const NAMES: [&str; 7] = ["cylinder", "half_tube", "cube", "piston", "lobe", "rotor", "housing"];
+    const NAMES: [&str; 9] = ["cylinder", "half_tube", "cube", "piston", "lobe", "rotor", "housing", "turbo", "turbo_wheel"];
 
     fn load(name: &str) -> VoxelGrid {
         VoxelGrid::parse(&std::fs::read(format!("{MODELS}/{name}.vox")).unwrap()).unwrap()
@@ -296,6 +296,31 @@ mod tests {
         }
         println!("total {before} -> {after}");
         assert!(after * 2 < before, "merging should at least halve the triangles ({before} -> {after})");
+    }
+
+    /// O turbo e a roda são simétricos em volta do eixo (o y do raylib): em cada camada, o centro dos
+    /// voxels é o centro do modelo, sem desvio para nenhum lado.
+    #[test]
+    fn the_turbo_parts_are_centered_on_their_axis() {
+        for name in ["turbo", "turbo_wheel"] {
+            let g = load(name);
+            let [sx, sy, sz] = g.size;
+            for y in 0..sy {
+                let (mut n, mut cx, mut cz) = (0.0f32, 0.0f32, 0.0f32);
+                for z in 0..sz {
+                    for x in 0..sx {
+                        if g.cells[x + sx * (y + sy * z)] != 0 {
+                            n += 1.0;
+                            cx += x as f32 + 0.5;
+                            cz += z as f32 + 0.5;
+                        }
+                    }
+                }
+                if n > 0.0 {
+                    assert!((cx / n - sx as f32 / 2.0).abs() < 0.05 && (cz / n - sz as f32 / 2.0).abs() < 0.05, "{name}: layer {y} off center ({}, {})", cx / n, cz / n);
+                }
+            }
+        }
     }
 
     #[test]

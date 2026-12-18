@@ -20,6 +20,7 @@ fn default_specs(rotors: usize) -> RotarySpecs {
         e: RotaryEngine::ECCENTRICITY.default as f32,
         width: RotaryEngine::WIDTH.default as f32,
         compression: RotaryEngine::COMPRESSION.real(RotaryEngine::COMPRESSION.default),
+        boost_kpa: 0.0,
     }
 }
 

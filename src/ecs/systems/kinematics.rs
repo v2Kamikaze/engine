@@ -33,6 +33,9 @@ fn spin(world: &mut World, dt: f32) {
     for (r, s) in world.query_mut::<(&mut Rotor, &Spin)>() {
         r.angle += (s.rpm / 60.0 * std::f32::consts::TAU * dt) as f64;
     }
+    for t in world.query_mut::<&mut Turbocharger>() {
+        t.angle = (t.angle + t.speed_rpm / 60.0 * std::f32::consts::TAU * dt) % std::f32::consts::TAU;
+    }
 }
 
 // Nota: resolve um nível de engrenagem (fonte -> seguidor). Para correntes de engrenagens

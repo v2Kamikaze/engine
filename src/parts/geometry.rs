@@ -22,11 +22,13 @@ pub struct Geometry {
     pub clearance: f32,
     /// Relação de compressão (termodinâmica: não muda o desenho, só a ECU).
     pub compression: f32,
+    /// Pressão de turbo desejada, kPa acima da atmosfera (0 = aspirado).
+    pub boost_kpa: f32,
 }
 
 impl Geometry {
     pub const fn standard() -> Self {
-        Self { bore: 78.0, throw_radius: 38.0, rod: 130.0, clearance: 26.0, compression: 10.0 }
+        Self { bore: 78.0, throw_radius: 38.0, rod: 130.0, clearance: 26.0, compression: 10.0, boost_kpa: 0.0 }
     }
 
     pub fn with_bore(mut self, bore: f32) -> Self {
@@ -45,6 +47,11 @@ impl Geometry {
         self
     }
 
+    pub fn with_boost(mut self, boost_kpa: f32) -> Self {
+        self.boost_kpa = boost_kpa;
+        self
+    }
+
     pub fn with_compression(mut self, compression: f32) -> Self {
         self.compression = compression;
         self
@@ -52,7 +59,7 @@ impl Geometry {
 
     /// As medidas que a ECU usa, para `cylinders` cilindros.
     pub fn specs(&self, cylinders: usize) -> PistonSpecs {
-        PistonSpecs { cylinders, bore: self.bore, stroke: self.stroke(), rod: self.rod, compression: self.compression }
+        PistonSpecs { cylinders, bore: self.bore, stroke: self.stroke(), rod: self.rod, compression: self.compression, boost_kpa: self.boost_kpa }
     }
 
     pub fn stroke(&self) -> f32 {

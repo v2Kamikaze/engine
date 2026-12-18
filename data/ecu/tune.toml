@@ -16,6 +16,17 @@ lambda_wot = 0.88
 lhv_mj_per_kg = 44.0
 gamma = 1.3
 
+# Turbo: o compressor é movido pelo escape, então não rouba potência do eixo; custa contrapressão.
+[turbo]
+spool_start_rpm = 2500.0
+spool_full_rpm = 4000.0
+compressor_efficiency = 0.70
+intercooler_effectiveness = 0.60
+air_gamma = 1.4
+backpressure_ratio = 1.2
+knock_slope = 0.012
+knock_floor = 0.6
+
 # Motores de pistão (4 tempos: um ciclo a cada 2 voltas).
 [piston]
 ve_peak = 0.90
@@ -48,6 +59,14 @@ friction_c = 1.0
 "shared.lambda_wot" = "model: mistura rica de potência máxima (lambda 0,88)"
 "shared.lhv_mj_per_kg" = "memory: poder calorífico inferior da gasolina, perto de 44 MJ/kg, não conferido"
 "shared.gamma" = "model: razão de calores específicos efetiva da mistura queimada"
+"turbo.spool_start_rpm" = "model: RPM em que o turbo começa a soprar"
+"turbo.spool_full_rpm" = "model: RPM em que o turbo entrega toda a pressão pedida"
+"turbo.compressor_efficiency" = "model: rendimento isentrópico do compressor"
+"turbo.intercooler_effectiveness" = "model: fração do aquecimento da compressão que o intercooler remove"
+"turbo.air_gamma" = "source: expoente isentrópico do ar (cp/cv = 1,4 a temperatura ambiente)"
+"turbo.backpressure_ratio" = "model: contrapressão do escape por unidade de pressão do turbo"
+"turbo.knock_slope" = "model: perda de rendimento por detonação por unidade de CR*(PR-1)"
+"turbo.knock_floor" = "model: menor fração do rendimento que a detonação deixa"
 "piston.ve_peak" = "model: eficiência volumétrica máxima de um aspirado; uma fonte secundária deu 80 a 90%"
 "piston.ve_peak_rpm" = "model: rotação do pico de eficiência volumétrica"
 "piston.ve_droop" = "model: queda quadrática da eficiência volumétrica por (krpm)^2 de distância do pico"

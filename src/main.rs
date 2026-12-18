@@ -3,7 +3,7 @@
 use engine::{
     assembly::{despawn_engine, AssemblyLine, EngineConfig},
     ecs,
-    ecu::{Revs, Throttle, Tune},
+    ecu::{self, Revs, Throttle, Tune},
     engines,
     library::Library,
     ui::{self, configurator::Configurator},
@@ -101,6 +101,13 @@ fn main() {
             s.rpm = revs.visual_rpm();
         }
 
+        // a roda do turbo gira mais rápido quanto mais pressão ele faz (animação, não o RPM real do turbo)
+        let boost = line.specs().boost_kpa();
+        let fill = if boost > 0.0 { ecu::operating_point(line.specs(), &tune, revs.rpm(), throttle.opening()).boost_kpa / boost } else { 0.0 };
+        for t in world.query_mut::<&mut ecs::Turbocharger>() {
+            t.speed_rpm = 30.0 + 210.0 * fill.clamp(0.0, 1.0);
+        }
+
         // simulação
         let sim_dt = if paused { 0.0 } else { dt };
         ecs::kinematics::step(&mut world, sim_dt);
@@ -110,7 +117,7 @@ fn main() {
         // desenho
         let mut d = rl.begin_drawing(&thread);
         d.clear_background(view::palette::BG);
-        iso.render(&mut d, &world, layout.window.x, layout.window.y, layout.engine_origin);
+        iso.render(&mut d, &world, layout.window.x, layout.window.y, layout.engine_origin, layout.engine_fit);
         view::gauge::rpm_gauge(revs.rpm(), &mut d, layout.gauge_center, layout.gauge_radius, view::gauge::LINE);
 
         let fps = d.get_fps();

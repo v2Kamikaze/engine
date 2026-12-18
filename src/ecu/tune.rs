@@ -34,9 +34,29 @@ pub struct Kind {
     pub friction_c: f32,
 }
 
+/// O turbo e o que ele traz junto.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Turbo {
+    /// Abaixo deste RPM o turbo não sopra; do `spool_full_rpm` em diante entrega a pressão pedida.
+    pub spool_start_rpm: f32,
+    pub spool_full_rpm: f32,
+    /// Rendimento isentrópico do compressor (0 a 1).
+    pub compressor_efficiency: f32,
+    /// Quanto do aquecimento do ar o intercooler tira (0 a 1).
+    pub intercooler_effectiveness: f32,
+    /// Expoente isentrópico do ar, γ.
+    pub air_gamma: f32,
+    /// Contrapressão do escape, em kPa, por kPa de pressão do turbo.
+    pub backpressure_ratio: f32,
+    /// Perda de rendimento por detonação: `slope * CR * (PR - 1)`, com piso `knock_floor`.
+    pub knock_slope: f32,
+    pub knock_floor: f32,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Tune {
     pub shared: Shared,
+    pub turbo: Turbo,
     pub piston: Kind,
     pub rotary: Kind,
 }

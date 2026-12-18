@@ -21,10 +21,14 @@ pub enum Part {
     Rotor,
     /// Anel da carcaça em epitrocoide, simétrico em volta do eixo.
     Housing,
+    /// Turbo inteiro (compressor, cubo e turbina), 28 x 40 x 28 voxels, boca do compressor em -y local.
+    Turbo,
+    /// Roda do compressor, 12 x 4 x 12 voxels: gira em torno do y local.
+    TurboWheel,
 }
 
 impl Part {
-    const ALL: [(Part, &'static str); 7] = [
+    const ALL: [(Part, &'static str); 9] = [
         (Part::Cylinder, "cylinder"),
         (Part::HalfTube, "half_tube"),
         (Part::Cube, "cube"),
@@ -32,6 +36,8 @@ impl Part {
         (Part::Lobe, "lobe"),
         (Part::Rotor, "rotor"),
         (Part::Housing, "housing"),
+        (Part::Turbo, "turbo"),
+        (Part::TurboWheel, "turbo_wheel"),
     ];
 }
 

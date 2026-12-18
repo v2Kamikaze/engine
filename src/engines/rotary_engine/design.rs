@@ -1,4 +1,5 @@
 use super::rotary_engine_from;
+use crate::engines::common::{boost_kpa, TURBO_BOOST};
 use crate::{
     assembly::{AssemblyLine, BuildError, Domain, EngineDesign, ParamSpec, Params},
     ecu::RotarySpecs,
@@ -21,7 +22,7 @@ impl RotaryEngine {
     /// Relação de compressão: escolha do modelo (não conferi o valor do 13B).
     pub const COMPRESSION: ParamSpec = ParamSpec { key: "compression", label: "compression", unit: ":1", domain: Domain::Range { min: 80, max: 110, step: 5 }, default: 90, scale: 10 };
 
-    pub const ALL: [ParamSpec; 5] = [Self::ROTORS, Self::RADIUS, Self::ECCENTRICITY, Self::WIDTH, Self::COMPRESSION];
+    pub const ALL: [ParamSpec; 6] = [Self::ROTORS, Self::RADIUS, Self::ECCENTRICITY, Self::WIDTH, Self::COMPRESSION, TURBO_BOOST];
 
     /// As medidas de `params`, validadas.
     pub fn specs(params: &Params) -> Result<RotarySpecs, BuildError> {
@@ -34,6 +35,7 @@ impl RotaryEngine {
             e: params.get("eccentricity") as f32,
             width: params.get("width") as f32,
             compression: Self::COMPRESSION.real(params.get("compression")),
+            boost_kpa: boost_kpa(&TURBO_BOOST, params.get("boost")),
         })
     }
 }

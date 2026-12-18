@@ -171,6 +171,16 @@ impl AssemblyLineBuilder {
             Some(rotary) => rotary,
             None => return Err(BuildError::InvalidParam(format!("{}: o motor não declarou as medidas", self.name))),
         };
+        // o motor com turbo ganha a peça do turbo, do tamanho do cilindro
+        let mut top_end = self.top_end;
+        if specs.boost_kpa() > 0.0 {
+            // o rotativo é medido inteiro pela vista; no motor de pistão o bloco passa da caixa medida
+            let (scale, gap) = match specs {
+                Specs::Piston(p) => (p.bore, p.bore * 1.3),
+                Specs::Rotary(r) => (r.r * 0.75, 20.0),
+            };
+            top_end.push(Box::new(super::stations::TurbochargerStation::new(scale, gap)));
+        }
         let unit_count = self.unit_count.unwrap_or(self.slots.len());
         let axes: Vec<f64> = self.slots.iter().map(|s| s.angle_deg as f64 - 90.0).collect();
         let pins: Vec<usize> = self.slots.iter().map(|s| s.pin).collect();
@@ -179,6 +189,6 @@ impl AssemblyLineBuilder {
         };
         let geometry = FiringGeometry { axes_deg: &axes, pins: &pins, period_deg: self.cycle.period().to_degrees(), fire_phase_deg: self.cycle.fire_phase_deg() };
         let plan = spec.plan(&geometry).map_err(|e| BuildError::InvalidParam(format!("{}: {e}", self.name)))?;
-        Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end: self.top_end, unit: self.unit, unit_count, specs })
+        Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end, unit: self.unit, unit_count, specs })
     }
 }

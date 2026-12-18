@@ -195,3 +195,37 @@ fn the_rotary_reports_its_dimensions() {
     let by_hand = 3.0 * 3.0 * 3f64.sqrt() * 120.0 * 14.0 * 90.0 / 1000.0;
     assert!((r.displacement_cc() as f64 - by_hand).abs() < by_hand * 1e-5);
 }
+
+/// O turbo é um parâmetro de todos os motores: o valor em bar vira kPa nas medidas, e o padrão é aspirado.
+#[test]
+fn every_engine_takes_a_turbo_boost() {
+    let reg = registry();
+    for design in reg.designs() {
+        let mut config = reg.default_config(design.id()).unwrap();
+        assert_eq!(design.build(&config.params).unwrap().specs().boost_kpa(), 0.0, "{}: not naturally aspirated by default", design.id());
+        config.params.set("boost", 12);
+        let boost = design.build(&config.params).unwrap().specs().boost_kpa();
+        assert!((boost - 120.0).abs() < 1e-3, "{}: {boost}", design.id());
+        config.params.set("boost", 21);
+        assert!(design.build(&config.params).is_err(), "{}: 2.1 bar accepted", design.id());
+    }
+}
+
+/// O motor com turbo ganha a peça do turbo na montagem; o aspirado não.
+#[test]
+fn only_a_turbo_engine_gets_a_turbocharger() {
+    use crate::ecs::Turbocharger;
+    let reg = registry();
+    for design in reg.designs() {
+        for (boost, expected) in [(0, 0), (10, 1)] {
+            let mut config = reg.default_config(design.id()).unwrap();
+            config.params.set("boost", boost);
+            let line = design.build(&config.params).unwrap();
+            let mut world = hecs::World::new();
+            let engine = line.assemble(&mut world, raylib::prelude::Vector2::zero(), 200.0).unwrap();
+            assert_eq!(world.query::<&Turbocharger>().iter().count(), expected, "{} boost {boost}", design.id());
+            crate::assembly::despawn_engine(&mut world, engine);
+            assert_eq!(world.query::<&Turbocharger>().iter().count(), 0, "{}: the turbo outlives the engine", design.id());
+        }
+    }
+}

@@ -140,7 +140,7 @@ fn chamber_area_swing_matches_the_displacement_formula() {
             (lo, hi) = (lo.min(area), hi.max(area));
         }
         let from_geometry = (hi - lo) * width;
-        let formula = RotarySpecs { rotors: 1, r, e, width, compression: 9.0 }.chamber_volume();
+        let formula = RotarySpecs { rotors: 1, r, e, width, compression: 9.0, boost_kpa: 0.0 }.chamber_volume();
         assert!((from_geometry - formula).abs() / formula < 2e-3, "R={r} e={e} b={width}: geometry {from_geometry} vs formula {formula}");
     }
 }

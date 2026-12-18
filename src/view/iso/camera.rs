@@ -61,7 +61,7 @@ impl OrbitCamera {
     }
 
     /// A câmera do raylib. `origin` é o ponto da janela onde o centro do motor deve ficar.
-    pub fn camera(&self, win_w: f32, win_h: f32, origin: Vector2) -> Camera3D {
+    pub fn camera(&self, win_w: f32, win_h: f32, origin: Vector2, fit_px: f32) -> Camera3D {
         let Some(fit) = &self.fit else {
             return Camera3D::orthographic(Vector3::new(0.0, 0.0, 100.0), Vector3::zero(), Vector3::new(0.0, 1.0, 0.0), 100.0);
         };
@@ -71,7 +71,7 @@ impl OrbitCamera {
         let right = Vector3::new(cy, 0.0, -sy);
         let up = Vector3::new(-sy * sp, cp, -cy * sp);
         // pixels da janela por unidade do mundo
-        let scale = win_w.min(win_h) * 0.46 / fit.radius * self.zoom;
+        let scale = fit_px * 0.46 / fit.radius * self.zoom;
         // o motor fica em `origin`, não no centro da janela
         let shift = right * (-(origin.x - win_w / 2.0) / scale) + up * ((origin.y - win_h / 2.0) / scale);
         let target = fit.center + shift;
