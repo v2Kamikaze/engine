@@ -150,7 +150,7 @@ Os números de ignição e os ângulos ficam em `data/engines/*.toml` (em linha,
 em `data/rotors/*.toml`, embutidos no binário com `include_str!`; `src/data/` os lê (`serde` + `toml`).
 Cada entrada de ignição traz `basis` e `source`, e os testes de `src/data/tests.rs` exigem que a fonte
 diga `model:` exatamente quando `basis = "model"`, que as contagens do arquivo sejam as do motor e que
-cada número do rotor tenha proveniência. Para um motor ou contagem novos, acrescente a entrada no TOML
+cada número do rotor tenha origem em `docs/origem-dos-dados.md`. Para um motor ou contagem novos, acrescente a entrada no TOML
 (com a fonte) e a contagem em `CYLINDERS`.
 
 ## Gás
@@ -194,8 +194,8 @@ carcaça. A relação de compressão é um valor do modelo (não muda o desenho:
 4. `BMEP = IMEP − PMEP − FMEP`; `torque = BMEP·V/(2π·voltas por ciclo)` (4π no pistão, 2π no rotativo); `P = torque·ω`.
 
 Só os passos 2, 3 e 4 são identidades; **eficiência volumétrica, fator de rendimento, atrito, lambda
-e MAP são escolhas do modelo** (`data/ecu/tune.toml`, cada número com proveniência `source:`,
-`model:` ou `memory:`, exigida por teste). Nenhum foi calibrado contra a curva de um motor real.
+e MAP são escolhas do modelo** (`data/ecu/tune.toml`; a origem de cada número, `source:`,
+`model:` ou `memory:`, está em `docs/origem-dos-dados.md` e é exigida por teste). Nenhum foi calibrado contra a curva de um motor real.
 **Turbo** (parâmetro `boost`, 0,0 a 2,0 bar, em todos os motores; 0 = aspirado): com a borboleta
 aberta, o coletor sobe de `wot` até `atmosfera + pressão` entre `spool_start` e `spool_full` RPM. O ar
 sai do compressor aquecido (`T2 = T1·(1 + (PR^((γ−1)/γ) − 1)/η_c)`), o intercooler devolve parte, e
@@ -306,8 +306,8 @@ usa as próprias estações e componentes (`engines/rotary_engine`).
 * **Geometria** (`ecs/wankel.rs`, `RotorShape`): o centro do rotor anda num círculo de raio `e` em
   volta do eixo e o rotor gira 1/3 do eixo; os apexes ficam na carcaça `R·e^{iu} + e·e^{3iu}`.
   Os números (`R = 105`, `e = 15`, largura 80, a flecha das faces, portas, velas e engrenagens) estão
-  em `data/rotors/mazda_13b.toml`, cada um com a proveniência (`source:`, `model:` ou `memory:`); um
-  teste exige uma proveniência para cada número. Um teste confere que o rotor nunca atravessa a
+  em `data/rotors/mazda_13b.toml`; a origem de cada um (`source:`, `model:` ou `memory:`) está em
+  `docs/origem-dos-dados.md`, e um teste exige uma origem para cada número. Um teste confere que o rotor nunca atravessa a
   carcaça (folga mínima medida: 1,77 mm).
 * **Ciclo:** `Cycle::Rotary` dura 1080° de eixo (uma volta do rotor), com 4 tempos de 270°. Cada
   rotor dispara uma vez por volta do eixo; as excêntricas ficam a `360° / rotores`. O disparo cai

@@ -1,5 +1,5 @@
 //! Calibração da ECU: os números empíricos (eficiência volumétrica, atrito, pressão do coletor...)
-//! que não saem de uma fórmula geométrica. Vêm de `data/ecu/tune.toml`, cada um com a sua proveniência.
+//! que não saem de uma fórmula geométrica. Vêm de `data/ecu/tune.toml`; de onde vem cada um está em `docs/origem-dos-dados.md`.
 
 use serde::Deserialize;
 

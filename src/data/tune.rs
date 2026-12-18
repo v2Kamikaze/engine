@@ -1,8 +1,7 @@
-//! Calibração da ECU (`data/ecu/tune.toml`) e a proveniência de cada número.
+//! Calibração da ECU (`data/ecu/tune.toml`).
 
 use crate::{assembly::BuildError, ecu::tune::Tune};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 
 const TUNE: &str = include_str!("../../data/ecu/tune.toml");
 
@@ -10,8 +9,6 @@ const TUNE: &str = include_str!("../../data/ecu/tune.toml");
 pub struct TuneData {
     #[serde(flatten)]
     pub tune: Tune,
-    /// Para cada número (como `piston.ve_peak`): `source: ...`, `model: ...` ou `memory: ...`.
-    pub provenance: BTreeMap<String, String>,
 }
 
 impl TuneData {

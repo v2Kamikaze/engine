@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    data::TuneData,
+    data::{documented, TuneData},
     ecu::{PistonSpecs, RotarySpecs},
 };
 
@@ -171,20 +171,21 @@ fn leaf_keys(prefix: &str, value: &toml::Value, out: &mut Vec<String>) {
     }
 }
 
-/// Cada número da calibração tem proveniência, e só as três formas conhecidas.
+/// Cada número da calibração tem origem em `docs/origem-dos-dados.md`, e só as três formas conhecidas.
 #[test]
 fn every_tune_number_has_a_provenance() {
     let raw: toml::Value = toml::from_str(include_str!("../../../data/ecu/tune.toml")).unwrap();
     let mut keys = Vec::new();
-    for section in ["shared", "turbo", "supercharger", "piston", "rotary"] {
+    let sections = ["shared", "turbo", "supercharger", "piston", "rotary"];
+    for section in sections {
         leaf_keys(section, &raw[section], &mut keys);
     }
-    let data = TuneData::standard().unwrap();
+    let documented = documented();
     for key in &keys {
-        let why = data.provenance.get(key).unwrap_or_else(|| panic!("{key} has no provenance"));
+        let why = documented.get(key).unwrap_or_else(|| panic!("{key} has no provenance"));
         assert!(["source:", "model:", "memory:"].iter().any(|p| why.starts_with(p)), "{key}: '{why}'");
     }
-    for key in data.provenance.keys() {
+    for key in documented.keys().filter(|k| sections.iter().any(|s| k.starts_with(&format!("{s}.")))) {
         assert!(keys.contains(key), "provenance for {key}, which is not in the tune");
     }
 }

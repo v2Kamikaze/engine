@@ -1,8 +1,7 @@
-//! Dados de um rotor (`data/rotors/*.toml`): a forma e a proveniência de cada número.
+//! Dados de um rotor (`data/rotors/*.toml`): a forma, as portas, as velas e as engrenagens.
 
 use crate::{assembly::BuildError, ecs::RotorShape};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 
 const MAZDA_13B: &str = include_str!("../../data/rotors/mazda_13b.toml");
 
@@ -10,9 +9,6 @@ const MAZDA_13B: &str = include_str!("../../data/rotors/mazda_13b.toml");
 pub struct RotorData {
     pub name: String,
     pub shape: RotorShape,
-    /// Para cada número de `shape` (como `shape.ports.intake_deg`): `source: ...`, `model: ...` ou
-    /// `memory: ...`.
-    pub provenance: BTreeMap<String, String>,
 }
 
 impl RotorData {

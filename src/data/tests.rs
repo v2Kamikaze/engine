@@ -1,5 +1,5 @@
 use super::*;
-use crate::engines::registry;
+use crate::{data::documented, engines::registry};
 
 type Load = fn() -> Result<EngineTable, crate::assembly::BuildError>;
 
@@ -64,19 +64,19 @@ fn leaf_keys(prefix: &str, value: &toml::Value, out: &mut Vec<String>) {
     }
 }
 
-/// Cada número do rotor tem uma proveniência, e só as três formas conhecidas.
+/// Cada número do rotor tem uma origem em `docs/origem-dos-dados.md`, e só as três formas conhecidas.
 #[test]
 fn every_rotor_number_has_a_provenance() {
     let text = include_str!("../../data/rotors/mazda_13b.toml");
     let raw: toml::Value = toml::from_str(text).unwrap();
     let mut keys = Vec::new();
     leaf_keys("shape", &raw["shape"], &mut keys);
-    let data = RotorData::mazda_13b().unwrap();
+    let documented = documented();
     for key in &keys {
-        let why = data.provenance.get(key).unwrap_or_else(|| panic!("{key} has no provenance"));
+        let why = documented.get(key).unwrap_or_else(|| panic!("{key} has no provenance"));
         assert!(["source:", "model:", "memory:"].iter().any(|p| why.starts_with(p)), "{key}: provenance '{why}'");
     }
-    for key in data.provenance.keys() {
+    for key in documented.keys().filter(|k| k.starts_with("shape.")) {
         assert!(keys.contains(key), "provenance for {key}, which is not in the shape");
     }
 }
