@@ -18,7 +18,7 @@ cargo build --release --target wasm32-unknown-emscripten --bin engine
 
 OUT=target/wasm32-unknown-emscripten/release
 rm -rf web/dist && mkdir -p web/dist
-cp web/index.html web/dist/
+cp web/index.html web/favicon.svg web/favicon.png web/dist/
 cp "$OUT"/engine.js "$OUT"/engine.wasm web/dist/
 # os assets empacotados: o emcc gera o engine.data em outra pasta do build (o mais recente)
 DATA=$(find target/wasm32-unknown-emscripten -name engine.data -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2)
