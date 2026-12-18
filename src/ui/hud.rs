@@ -170,10 +170,12 @@ fn curves(d: &mut RaylibDrawHandle, g: Rectangle, specs: &Specs, throttle: &Thro
         d.draw_line_ex(at(pair[0].rpm, pair[0].power_kw / p_max), at(pair[1].rpm, pair[1].power_kw / p_max), 2.0, TEAL);
     }
     // o RPM de agora
-    let (top, bottom) = (at(now.rpm, 1.0), at(now.rpm, 0.0));
+    // abaixo da marcha lenta o RPM sai do gráfico: a marca fica na borda
+    let marked = now.rpm.clamp(IDLE, REDLINE);
+    let (top, bottom) = (at(marked, 1.0), at(marked, 0.0));
     d.draw_line_ex(top, bottom, 1.0, RED);
-    d.draw_circle_v(at(now.rpm, now.torque_nm / t_max), 3.0, GOLD);
-    d.draw_circle_v(at(now.rpm, now.power_kw / p_max), 3.0, TEAL);
+    d.draw_circle_v(at(marked, now.torque_nm / t_max), 3.0, GOLD);
+    d.draw_circle_v(at(marked, now.power_kw / p_max), 3.0, TEAL);
     let (tx, ty) = (g.x as i32, (g.y + g.height) as i32 + 3);
     d.draw_text(&format!("peak torque {:.0} Nm @ {:.0}", tq.torque_nm, tq.rpm), tx, ty, 12, GOLD);
     d.draw_text(&format!("peak power {:.0} hp @ {:.0}", pw.power_hp(), pw.rpm), tx, ty + 14, 12, TEAL);

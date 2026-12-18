@@ -151,6 +151,34 @@ pub struct Head {
     pub cylinder: Entity,
 }
 
+/// Vela de ignição de um cilindro de pistão: no centro do cabeçote, entre as válvulas, com a ponta dentro da
+/// câmara. A faísca (`glow`) acende no instante da ignição e apaga logo depois.
+pub struct SparkPlug {
+    pub cylinder: Entity,
+    /// Posição ao lado do eixo do cilindro (0 = no centro, entre as válvulas).
+    pub x: f32,
+    /// Deslocamento ao longo do virabrequim em relação ao cilindro: as cames ocupam o centro, e a vela fica ao
+    /// lado delas, do lado de quem olha, para não atravessá-las.
+    pub z_offset: f32,
+    /// Quanto a base da vela (o eletrodo de massa) avança para dentro da câmara, abaixo do plano do cabeçote.
+    pub tip_depth: f32,
+    /// Brilho da faísca: 1 na ignição, decai a 0 (calculado).
+    pub glow: f32,
+    /// Fase do ciclo do cilindro no quadro anterior, para achar o disparo entre dois quadros (calculado).
+    pub last_phase: Option<f32>,
+}
+
+impl SparkPlug {
+    /// A altura do vão entre os eletrodos, onde salta o arco e a chama nasce, num cilindro com o plano do cabeçote
+    /// em `deck`: `GAP_ABOVE_BASE` acima da base do modelo `spark_plug.vox`.
+    pub fn gap_height(&self, deck: f32) -> f32 {
+        deck - self.tip_depth + SPARK_GAP_ABOVE_BASE
+    }
+}
+
+/// O vão do modelo da vela fica a este tanto da base dele (2 voxels de 2 unidades de altura sobre o eletrodo de massa).
+pub const SPARK_GAP_ABOVE_BASE: f32 = 4.0;
+
 /// Lóbulo de came. Um `Rotor` (o comando) pode ter vários lóbulos.
 pub struct CamLobe {
     pub camshaft: Entity,

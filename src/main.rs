@@ -117,6 +117,7 @@ fn main() {
         // simulação
         let sim_dt = if paused { 0.0 } else { dt };
         ecs::kinematics::step(&mut world, sim_dt);
+        ecs::spark::step(&mut world, sim_dt);
         let dcrank = sim_dt * revs.visual_rpm() / 60.0 * std::f32::consts::TAU;
         ecs::gas::step(&mut world, sim_dt, dcrank, &mut rng);
 

@@ -41,10 +41,13 @@ pub enum Part {
     Supercharger,
     /// Polia do supercharger, 14 x 4 x 14 voxels: gira em torno do y local.
     SuperchargerPulley,
+    /// Vela de ignição com a bobina em cima, 10 x 48 x 10 voxels (2 unidades por voxel) e paleta própria (desenhar com
+    /// tint branco): o eletrodo de massa fica na base (-y local) e a bobina em +y.
+    SparkPlug,
 }
 
 impl Part {
-    const ALL: [(Part, &'static str); 11] = [
+    const ALL: [(Part, &'static str); 12] = [
         (Part::Cylinder, "cylinder"),
         (Part::HalfTube, "half_tube"),
         (Part::Cube, "cube"),
@@ -56,6 +59,7 @@ impl Part {
         (Part::TurboWheel, "turbo_wheel"),
         (Part::Supercharger, "supercharger"),
         (Part::SuperchargerPulley, "supercharger_pulley"),
+        (Part::SparkPlug, "spark_plug"),
     ];
 }
 

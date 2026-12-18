@@ -109,6 +109,58 @@ def turbo_wheel():
     return m
 
 
+# Paleta própria da vela (cores reais; a peça é desenhada com tint branco): 1 casca de metal, 2 porca,
+# 3 cerâmica, 4 capa de borracha, 5 bobina, 6 detalhe da bobina, 7 eletrodos
+SPARK_PLUG_PALETTE = [
+    (176, 182, 182),
+    (122, 128, 132),
+    (232, 230, 214),
+    (26, 30, 36),
+    (54, 60, 72),
+    (96, 112, 142),
+    (214, 218, 218),
+]
+
+
+def spark_plug():
+    """Vela com bobina sobre a vela (coil-on-plug), 10 x 10 x 48, eixo no z do voxel, 2 unidades do mundo por voxel
+    (20 x 96). De baixo para cima: eletrodo de massa em L (z 0 a 5, dobrado para baixo do central) e eletrodo
+    central (z 3 a 6), com um vão de 2 voxels entre eles para o arco; nariz de cerâmica e casca roscada (que ficam
+    no cabeçote), porca sextavada (z 15 a 19), isolante de cerâmica com dois anéis (z 19 a 31), capa preta
+    (z 31 a 40) e a bobina quadrada (z 40 a 48) com uma faixa clara."""
+    m = Model(10, 10, 48)
+    c = 5
+    # eletrodo central (2 x 2) e o de massa: sobe pelo lado +x, dobra e passa por baixo do central
+    m.box(4, 4, 3, 6, 6, 6, 7)
+    m.box(8, 4, 0, 9, 6, 5, 7)
+    m.box(4, 4, 0, 9, 6, 1, 7)
+    # nariz de cerâmica e casca roscada
+    m.cylinder_z(c, c, 2.0, 4, 5, 3)
+    m.cylinder_z(c, c, 3.2, 5, 15, 1)
+    # porca sextavada (lados paralelos ao eixo x): 8,4 entre faces
+    for x in range(10):
+        for y in range(10):
+            px, py = abs(x + 0.5 - c), abs(y + 0.5 - c)
+            if py <= 4.2 and px * 0.866 + py * 0.5 <= 4.2:
+                for z in range(15, 19):
+                    m.set(x, y, z, 2)
+    # isolante e anéis
+    m.cylinder_z(c, c, 2.6, 19, 31, 3)
+    for z in (23, 27):
+        m.cylinder_z(c, c, 3.6, z, z + 2, 3)
+    # capa de borracha, com a base mais larga
+    m.cylinder_z(c, c, 4.2, 31, 34, 4)
+    m.cylinder_z(c, c, 3.3, 34, 40, 4)
+    # bobina: caixa quadrada com uma faixa clara e a tampa
+    m.box(0, 0, 40, 10, 10, 48, 5)
+    for x in range(10):
+        for y in range(10):
+            if x in (0, 9) or y in (0, 9):
+                m.set(x, y, 43, 6)
+    m.box(2, 2, 47, 8, 8, 48, 6)
+    return m
+
+
 def supercharger():
     """Supercharger tipo Roots, 36 x 28 x 32, eixo no z do voxel e simétrico em x. A frente (onde entra a polia) fica
     em z = 0: placa clara com o cárter dos dois rotores (cor 2, dois furos redondos que se cruzam em oito) e, no
@@ -235,6 +287,6 @@ def housing():
 
 
 os.makedirs(OUT, exist_ok=True)
-for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe), ("rotor", rotor), ("housing", housing), ("turbo", turbo), ("turbo_wheel", turbo_wheel), ("supercharger", supercharger), ("supercharger_pulley", supercharger_pulley)]:
-    make().save(os.path.join(OUT, name + ".vox"), PALETTE)
+for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe), ("rotor", rotor), ("housing", housing), ("turbo", turbo), ("turbo_wheel", turbo_wheel), ("supercharger", supercharger), ("supercharger_pulley", supercharger_pulley), ("spark_plug", spark_plug)]:
+    make().save(os.path.join(OUT, name + ".vox"), SPARK_PLUG_PALETTE if name == "spark_plug" else PALETTE)
 print("ok")

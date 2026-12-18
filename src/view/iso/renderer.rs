@@ -43,5 +43,6 @@ impl Iso {
         let view = camera.position - camera.target;
         scene::draw(world, &mut Painter { assets: &mut self.assets, d: &mut d3, view });
         self.assets.flush(&mut d3);
+        super::spark_plug::draw_sparks(world, &mut d3);
     }
 }

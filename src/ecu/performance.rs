@@ -108,6 +108,8 @@ fn lambda(s: &Shared, throttle: f32) -> f32 {
 
 /// Calcula o ponto de operação. `throttle` de 0 a 1.
 pub fn operating_point(specs: &Specs, tune: &Tune, rpm: f32, throttle: f32) -> Operating {
+    // com o motor parado `cycles_per_s` é 0 e a potência do supercharger por ciclo daria 0/0
+    let rpm = rpm.max(1.0);
     let (s, k) = (&tune.shared, kind(specs, tune));
     let throttle = throttle.clamp(0.0, 1.0);
     let volume = specs.displacement_cc() * 1e-6; // m3 consumidos em um ciclo

@@ -391,3 +391,24 @@ fn the_rotary_takes_a_supercharger_too() {
     let (a, b) = (operating_point(&na, &t, 3000.0, 1.0), operating_point(&sc, &t, 3000.0, 1.0));
     assert!(b.torque_nm > 1.2 * a.torque_nm && b.sc_power_kw > 0.0);
 }
+
+/// Com o motor parado ou quase (0 e 1 rpm), nenhum valor do ponto de operação vira NaN nem infinito, nem com
+/// turbo e supercharger.
+#[test]
+fn a_stopped_engine_has_finite_numbers() {
+    let t = tune();
+    let mut specs = vec![piston(1), piston(6), rotary(2)];
+    if let Specs::Piston(p) = &mut specs[1] {
+        p.boost_kpa = 100.0;
+        p.sc_kpa = 50.0;
+    }
+    for s in &specs {
+        for rpm in [0.0, 1.0, 50.0] {
+            for throttle in [0.0, 1.0] {
+                let o = operating_point(s, &t, rpm, throttle);
+                let values = [o.ve, o.map_kpa, o.charge_temp_k, o.sc_power_kw, o.air_g_s, o.fuel_g_s, o.imep_kpa, o.pmep_kpa, o.fmep_kpa, o.bmep_kpa, o.torque_nm, o.power_kw];
+                assert!(values.iter().all(|v| v.is_finite()), "{rpm} rpm, borboleta {throttle}: {o:?}");
+            }
+        }
+    }
+}

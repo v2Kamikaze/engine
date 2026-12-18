@@ -14,6 +14,7 @@ mod wankel;
 pub use components::*;
 pub use systems::kinematics::{self, bump};
 pub use systems::gas;
+pub use systems::spark;
 pub use systems::rng::Rng;
 pub use systems::rotary::geometry_angle;
 pub use wankel::{

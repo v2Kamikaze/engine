@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     assembly::{EngineConfig, ParamSpec, Registry, despawn_engine},
-    ecs::{Cylinder, Engine, PartOf, kinematics},
+    ecs::{Cylinder, Engine, PartOf, SparkPlug, kinematics},
     ecu::firing::assert_one_at_a_time,
 };
 use hecs::{Entity, World};
@@ -254,4 +254,117 @@ fn every_engine_takes_a_supercharger() {
         config.params.set("supercharger", 11);
         assert!(design.build(&config.params).is_err(), "{}: 1.1 bar accepted", design.id());
     }
+}
+
+/// Todo cilindro de pistão (em linha, V, VR, W) tem uma vela (o rotativo não entra em `all_configs`: as velas
+/// dele são desenhadas junto da carcaça).
+#[test]
+fn every_piston_cylinder_gets_one_spark_plug() {
+    let reg = registry();
+    for config in all_configs(&reg) {
+        let line = reg.build(&config).unwrap();
+        let mut world = World::new();
+        line.assemble(&mut world, Vector2::zero(), 60.0).unwrap();
+        let cylinders: Vec<Entity> = world.query::<(Entity, &Cylinder)>().iter().map(|(e, _)| e).collect();
+        let mut per_cylinder: std::collections::HashMap<Entity, usize> = std::collections::HashMap::new();
+        for p in world.query::<&SparkPlug>().iter() {
+            *per_cylinder.entry(p.cylinder).or_default() += 1;
+        }
+        for &e in &cylinders {
+            assert_eq!(per_cylinder.get(&e), Some(&1), "{config:?}: cilindro sem vela única");
+        }
+    }
+}
+
+/// A ponta da vela fica dentro da câmara (abaixo do plano do cabeçote) e acima da coroa do pistão no PMS, e a vela
+/// fica longe das válvulas.
+#[test]
+fn the_plug_tip_is_inside_the_chamber_above_the_piston() {
+    let reg = registry();
+    for config in all_configs(&reg) {
+        let line = reg.build(&config).unwrap();
+        let mut world = World::new();
+        line.assemble(&mut world, Vector2::zero(), 60.0).unwrap();
+        for (p, c) in world.query::<&SparkPlug>().iter().filter_map(|p| world.get::<&Cylinder>(p.cylinder).ok().map(|c| (p, c))) {
+            let tip = c.deck_h - p.tip_depth;
+            let crown_at_tdc = c.deck_h - crate::parts::Geometry::standard().clearance;
+            assert!(p.tip_depth > 0.0 && tip > crown_at_tdc, "{config:?}: ponta em {tip}, coroa no PMS em {crown_at_tdc}");
+            assert!(p.x.abs() < c.bore / 2.0);
+        }
+    }
+}
+
+/// Em qualquer rotação visual, cada cilindro acende a faísca uma vez por ciclo de 720°, mesmo quando a janela de
+/// ignição passa inteira entre dois quadros.
+#[test]
+fn each_plug_sparks_once_per_cycle_at_any_speed() {
+    use crate::ecs::spark;
+    let reg = registry();
+    let config = all_configs(&reg).into_iter().next().unwrap();
+    let line = reg.build(&config).unwrap();
+    for rpm in [60.0f32, 200.0, 1200.0, 6000.0] {
+        let mut world = World::new();
+        line.assemble(&mut world, Vector2::zero(), rpm).unwrap();
+        let dt = 1.0 / 60.0;
+        kinematics::step(&mut world, 0.0);
+        spark::step(&mut world, 0.0);
+        let cycles = 5.0;
+        let frames = (cycles * 120.0 / rpm as f64 / dt as f64).ceil() as usize; // 1 ciclo = 2 voltas = 120/rpm s
+        let mut count = 0;
+        for _ in 0..frames {
+            kinematics::step(&mut world, dt);
+            spark::step(&mut world, dt);
+            count += world.query::<&SparkPlug>().iter().filter(|p| p.glow >= 1.0).count();
+        }
+        let cyls = world.query::<&SparkPlug>().iter().count();
+        let expected = cyls as f64 * cycles;
+        assert!((count as f64 - expected).abs() <= cyls as f64, "{rpm} rpm: {count} faíscas, esperava ~{expected}");
+    }
+}
+
+/// A faísca apaga com o tempo, e parada (dt = 0) fica como está.
+#[test]
+fn the_spark_fades_and_holds_when_paused() {
+    use crate::ecs::spark;
+    let mut world = World::new();
+    let cylinder = world.spawn((Cylinder { pin: Entity::DANGLING, cycle: crate::ecu::Cycle::FourStroke, bore: 78.0, deck_h: 200.0, piston_h: 0.0, z: 0.0, cycle_offset: 0.0, phase: 0.0 },));
+    let plug = world.spawn((SparkPlug { cylinder, x: 0.0, z_offset: 0.0, tip_depth: 5.0, glow: 1.0, last_phase: Some(0.0) },));
+    spark::step(&mut world, 0.0);
+    assert_eq!(world.get::<&SparkPlug>(plug).unwrap().glow, 1.0);
+    spark::step(&mut world, spark::AFTERGLOW_S / 2.0);
+    let half = world.get::<&SparkPlug>(plug).unwrap().glow;
+    assert!((half - 0.5).abs() < 1e-5, "{half}");
+    spark::step(&mut world, spark::AFTERGLOW_S);
+    assert_eq!(world.get::<&SparkPlug>(plug).unwrap().glow, 0.0);
+}
+
+/// A chama nasce na vela, um pouco depois da centelha: antes disso nada queima; depois só queima o gás perto da
+/// ponta, e no fim do crescimento da chama queima o resto.
+#[test]
+fn the_flame_spreads_from_the_spark_plug() {
+    use crate::ecs::{gas, GasKind, Particle, Rng};
+    let burning = |world: &World, e: Entity| world.get::<&Particle>(e).unwrap().kind == GasKind::Burning;
+    let run = |phase_deg: f32| {
+        let mut world = World::new();
+        let cylinder = world.spawn((Cylinder {
+            pin: Entity::DANGLING,
+            cycle: crate::ecu::Cycle::FourStroke,
+            bore: 78.0,
+            deck_h: 200.0,
+            piston_h: 100.0,
+            z: 0.0,
+            cycle_offset: 0.0,
+            phase: phase_deg.to_radians(),
+        },));
+        world.spawn((SparkPlug { cylinder, x: 0.0, z_offset: 0.0, tip_depth: 5.0, glow: 0.0, last_phase: None },));
+        let particle = |x: f32, r: f32| Particle { cylinder, x, r, vx: 0.0, vh: 0.0, kind: GasKind::Fresh };
+        let near = world.spawn((particle(0.0, 0.93),)); // ~ 7 do eletrodo
+        let far = world.spawn((particle(30.0, 0.05),)); // ~ 90 do eletrodo
+        gas::step(&mut world, 1e-6, 0.0, &mut Rng::new(1));
+        (burning(&world, near), burning(&world, far))
+    };
+    assert_eq!(run(359.0), (false, false), "antes da ignição");
+    assert_eq!(run(370.0), (false, false), "10° depois da centelha: o núcleo ainda se forma, nada explodiu");
+    assert_eq!(run(385.0), (true, false), "5° depois do atraso: só perto da vela");
+    assert_eq!(run(450.0), (true, true), "depois do atraso e da janela: tudo queimado");
 }

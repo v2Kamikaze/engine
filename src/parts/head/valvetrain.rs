@@ -9,6 +9,11 @@ pub struct ValveTiming {
     pub exhaust_center_deg: f64,
 }
 
+/// Onde a vela fica em relação ao cilindro: ao lado das cames (que ocupam o centro, e giram até x = ±7), do lado de
+/// quem olha, e com o eletrodo de massa 12 abaixo do plano do cabeçote.
+const SPARK_PLUG_Z: f32 = 20.0;
+const SPARK_PLUG_TIP: f32 = 12.0;
+
 /// Mecanismo de válvulas de uma admissão e um escape por cilindro.
 #[derive(Clone, Copy, Debug)]
 pub struct Valvetrain {
@@ -38,7 +43,7 @@ impl Valvetrain {
         world.get::<&Cylinder>(cylinder).map(|c| c.bore / 2.0 + 12.0).unwrap_or(51.0)
     }
 
-    /// Cria o cabeçote (`Head`), as duas válvulas e os dois lóbulos.
+    /// Cria o cabeçote (`Head`), a vela, as duas válvulas e os dois lóbulos.
     ///
     /// * `frame`: referencial em que as cames ficam montadas (o do cilindro, ou o do bloco).
     /// * `linked`: as cames não ficam sobre a haste, um balancim liga as duas.
@@ -53,6 +58,7 @@ impl Valvetrain {
         let ratio = world.get::<&Geared>(camshaft).expect("comando sem Geared").ratio;
 
         let head = world.spawn((Head { cylinder },));
+        world.spawn((SparkPlug { cylinder, x: 0.0, z_offset: SPARK_PLUG_Z, tip_depth: SPARK_PLUG_TIP, glow: 0.0, last_phase: None },));
         // O seguidor encosta no fundo da came quando a válvula está fechada.
         let center_h = deck_h + 6.0 + self.stem_len + self.cam_base;
 

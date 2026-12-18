@@ -124,6 +124,7 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
     cylinders(world, p, &walls);
     pistons_and_rods(world, p);
     heads_and_valves(world, p, &heads, &kinds);
+    super::spark_plug::draw(world, p);
     crankshaft(world, p, &pin_span);
     gas(world, p);
 }

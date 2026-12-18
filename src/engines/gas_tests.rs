@@ -37,10 +37,14 @@ fn simulate(line: &crate::assembly::AssemblyLine, frames: usize, mut check: impl
 }
 
 /// Mistura fresca não existe na expansão (queima ao chegar nela). No escape pode haver, pela
-/// sobreposição das válvulas de admissão e escape dos motores de pistão.
+/// sobreposição das válvulas de admissão e escape dos motores de pistão. Nos pistões a chama sai da vela e
+/// leva o atraso mais a janela da centelha para cobrir a câmara: só depois dela a regra vale.
 fn no_fresh_gas_in_the_power_stroke<G: Gas>(world: &World, chambers: &[Entity]) {
     for &c in chambers {
-        if stroke_of(world, c) == Stroke::Power {
+        let flame_spreading = world
+            .get::<&Cylinder>(c)
+            .is_ok_and(|cy| cy.phase.to_degrees() - cy.cycle.fire_phase_deg() as f32 <= crate::ecu::ignition::IGNITION_DELAY_DEG + crate::ecu::ignition::SPARK_WINDOW_DEG);
+        if stroke_of(world, c) == Stroke::Power && !flame_spreading {
             let fresh = world.query::<&G>().iter().filter(|g| g.chamber() == c && g.kind() == GasKind::Fresh).count();
             assert_eq!(fresh, 0, "fresh gas in a {:?} stroke", stroke_of(world, c));
         }

@@ -5,7 +5,13 @@ use super::{
     gas::{damping, inflow, ChamberSpace, Fate, Gas},
     rng::Rng,
 };
-use crate::{ecs::*, ecu::Stroke};
+use crate::{
+    ecs::*,
+    ecu::{
+        ignition::{IGNITION_DELAY_DEG, SPARK_WINDOW_DEG},
+        Stroke,
+    },
+};
 use hecs::{Entity, World};
 use std::collections::HashMap;
 
@@ -24,6 +30,10 @@ impl Gas for Particle {
 /// Os cilindros como espaço do gás.
 pub struct PistonSpace;
 
+/// Até onde a frente de chama chega depois de `SPARK_WINDOW_DEG` de crescimento: cobre a câmara toda (furo de ~78 e a altura
+/// no fim da expansão), então ao fim dele todo o gás fresco já queimou.
+const FLAME_REACH: f32 = 110.0;
+
 pub struct PistonChamber {
     bore: f32,
     deck: f32,
@@ -31,6 +41,17 @@ pub struct PistonChamber {
     stroke: Stroke,
     intake: Option<(f32, f32)>,  // (x, lift)
     exhaust: Option<(f32, f32)>, // (x, lift)
+    /// A frente de chama: (x e altura da vela, raio atingido). Sem vela, queima tudo de uma vez.
+    flame: Option<(f32, f32, f32)>,
+}
+
+impl PistonChamber {
+    /// O gás de altura `h` e posição `x` já foi tocado pela frente de chama?
+    fn burned(&self, x: f32, r: f32) -> bool {
+        let Some((px, ph, radius)) = self.flame else { return true };
+        let h = self.piston_h + r * (self.deck - self.piston_h).max(12.0);
+        ((x - px).powi(2) + (h - ph).powi(2)).sqrt() <= radius
+    }
 }
 
 impl ChamberSpace for PistonSpace {
@@ -43,9 +64,22 @@ impl ChamberSpace for PistonSpace {
             .query::<(Entity, &Cylinder)>()
             .iter()
             .map(|(e, c)| {
-                (e, PistonChamber { bore: c.bore, deck: c.deck_h, piston_h: c.piston_h, stroke: c.cycle.stroke(c.phase), intake: None, exhaust: None })
+                (e, PistonChamber { bore: c.bore, deck: c.deck_h, piston_h: c.piston_h, stroke: c.cycle.stroke(c.phase), intake: None, exhaust: None, flame: None })
             })
             .collect();
+        // a chama nasce na ponta da vela, na fase da ignição, e cresce até cobrir a câmara no fim da janela
+        for plug in world.query::<&SparkPlug>().iter() {
+            let (Some(ch), Ok(c)) = (chambers.get_mut(&plug.cylinder), world.get::<&Cylinder>(plug.cylinder)) else { continue };
+            // a centelha salta na fase de ignição; a chama só começa `IGNITION_DELAY_DEG` depois (raio negativo:
+            // ainda nada queima) e então cresce durante `SPARK_WINDOW_DEG`
+            let since = c.phase.to_degrees() - c.cycle.fire_phase_deg() as f32 - IGNITION_DELAY_DEG;
+            let radius = match since {
+                s if s < 0.0 => -1.0,
+                s if s >= SPARK_WINDOW_DEG => f32::INFINITY,
+                s => s / SPARK_WINDOW_DEG * FLAME_REACH,
+            };
+            ch.flame = Some((plug.x, plug.gap_height(c.deck_h), radius));
+        }
         for (v,) in world.query::<(&Valve,)>().iter() {
             if let Some(ch) = chambers.get_mut(&v.cylinder) {
                 match v.kind {
@@ -59,6 +93,10 @@ impl ChamberSpace for PistonSpace {
 
     fn stroke(chamber: &PistonChamber) -> Stroke {
         chamber.stroke
+    }
+
+    fn flame_reaches(ch: &PistonChamber, p: &Particle) -> bool {
+        ch.burned(p.x, p.r)
     }
 
     fn advance(ch: &PistonChamber, p: &mut Particle, dt: f32, dcrank: f32, rng: &mut Rng) -> Fate {
