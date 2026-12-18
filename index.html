@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1b21; overflow: hidden; }
+  canvas { display: block; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<script>
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    print: function (t) { console.log(t); },
+    printErr: function (t) { console.error(t); },
+  };
+</script>
+<script src="engine.js"></script>
+<script>
+  // a interface é responsiva: depois de iniciar, avisa o programa do tamanho real da janela do navegador
+  window.addEventListener('load', function () {
+    setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 1500);
+  });
+</script>
+</body>
+</html>
