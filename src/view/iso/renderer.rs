@@ -37,9 +37,11 @@ impl Iso {
     pub fn render(&mut self, d: &mut impl RaylibDraw, world: &hecs::World, win_w: f32, win_h: f32, origin: Vector2, fit_px: f32) {
         self.camera.fit_once(scene::bounds(world));
         let camera = self.camera.camera(win_w, win_h, origin, fit_px);
+        self.assets.set_screen(win_w, win_h);
         d.clear_background(BG);
         let mut d3 = d.begin_mode3D(camera);
         let view = camera.position - camera.target;
         scene::draw(world, &mut Painter { assets: &mut self.assets, d: &mut d3, view });
+        self.assets.flush(&mut d3);
     }
 }

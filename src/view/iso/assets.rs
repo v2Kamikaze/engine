@@ -50,6 +50,10 @@ impl Part {
 struct Loaded {
     /// Não é descarregado: o raylib descarregaria também o shader, que é compartilhado e tem dono.
     model: ManuallyDrop<Model>,
+    /// A mesma malha com as normais suavizadas (a média nos vértices do mesmo ponto), para o contorno.
+    outline: ManuallyDrop<Model>,
+    /// As instâncias desta peça no quadro: a matriz, com a cor nos elementos m3, m7 e m11.
+    batch: Vec<Matrix>,
     center: Vector3,
     size: Vector3,
 }
@@ -58,41 +62,79 @@ struct Loaded {
 pub struct Assets {
     parts: Vec<Loaded>,
     _shader: Shader,
+    outline_shader: Shader,
+    screen_loc: i32,
 }
+
+/// Quanto o contorno é puxado para a câmera (profundidade normalizada), para aparecer também entre peças que se encostam.
+const OUTLINE_BIAS: f32 = 0.0;
+/// Espessura do contorno, em pixels.
+const OUTLINE_PIXELS: f32 = 2.2;
 
 impl Assets {
     pub fn load(rl: &mut RaylibHandle, thread: &RaylibThread) -> Result<Self, String> {
         let shader = rl.load_shader(thread, Some(&format!("{SHADERS}/lit.vs")), Some(&format!("{SHADERS}/lit.fs")));
+        let mut outline_shader = rl.load_shader(thread, Some(&format!("{SHADERS}/outline.vs")), Some(&format!("{SHADERS}/outline.fs")));
+        let (screen_loc, thickness_loc, bias_loc) = (outline_shader.get_shader_location("screen"), outline_shader.get_shader_location("thickness"), outline_shader.get_shader_location("bias"));
+        outline_shader.set_shader_value(bias_loc, OUTLINE_BIAS);
+        outline_shader.set_shader_value(thickness_loc, OUTLINE_PIXELS);
         let mut parts = Vec::new();
         for (_, name) in Part::ALL {
             let path = format!("{MODELS}/{name}.vox");
-            let (model, min, max) = load_model(rl, thread, &path)?;
-            let model = ManuallyDrop::new(model);
-            // todos os materiais usam o mesmo shader
+            let (model, outline, min, max) = load_model(rl, thread, &path)?;
+            let (model, outline) = (ManuallyDrop::new(model), ManuallyDrop::new(outline));
+            // todos os materiais de cada tipo usam o mesmo shader
             for i in 0..model.materialCount as usize {
                 unsafe { (*model.materials.add(i)).shader = *shader.as_ref() };
             }
-            parts.push(Loaded { model, center: (min + max) * 0.5, size: max - min });
+            for i in 0..outline.materialCount as usize {
+                unsafe { (*outline.materials.add(i)).shader = *outline_shader.as_ref() };
+            }
+            parts.push(Loaded { model, outline, batch: Vec::new(), center: (min + max) * 0.5, size: max - min });
         }
-        Ok(Self { parts, _shader: shader })
+        Ok(Self { parts, _shader: shader, outline_shader, screen_loc })
     }
 
-    /// Desenha `part` com o centro em `center`, no tamanho `size` (largura, comprimento,
-    /// profundidade), girado por `rot` em torno do centro.
-    pub fn draw(&mut self, d: &mut impl RaylibDraw3D, part: Part, center: Vector3, rot: Mat4, size: Vector3, tint: Color) {
+    /// Diz ao contorno o tamanho da janela (chame antes de desenhar o quadro).
+    pub fn set_screen(&mut self, width: f32, height: f32) {
+        self.outline_shader.set_shader_value(self.screen_loc, Vector2::new(width, height));
+    }
+
+    /// Põe `part` na fila do quadro, com o centro em `center`, no tamanho `size` (largura, comprimento,
+    /// profundidade), girada por `rot` em torno do centro. `flush` desenha a fila.
+    pub fn draw(&mut self, _d: &mut impl RaylibDraw3D, part: Part, center: Vector3, rot: Mat4, size: Vector3, tint: Color) {
         let l = &mut self.parts[part as usize];
         let m = Mat4::translate(-l.center.x, -l.center.y, -l.center.z)
             .then(Mat4::scale(size.x / l.size.x, size.y / l.size.y, size.z / l.size.z))
             .then(rot)
             .then(Mat4::translate(center.x, center.y, center.z));
-        l.model.set_transform(&m.to_raylib());
-        d.draw_model(&*l.model, Vector3::zero(), 1.0, tint);
+        let mut m = m.to_raylib();
+        (m.m3, m.m7, m.m11) = (tint.r as f32 / 255.0, tint.g as f32 / 255.0, tint.b as f32 / 255.0);
+        l.batch.push(m);
+    }
+
+    /// Desenha a fila do quadro, uma chamada instanciada por tipo de peça (e mais uma para o contorno): só as
+    /// faces de trás, empurradas para fora, e depois a peça normal por cima.
+    pub fn flush(&mut self, _d: &mut impl RaylibDraw3D) {
+        for l in &mut self.parts {
+            if l.batch.is_empty() {
+                continue;
+            }
+            let n = l.batch.len() as i32;
+            unsafe {
+                raylib::ffi::rlSetCullFace(raylib::ffi::rlCullMode::RL_CULL_FACE_FRONT as i32);
+                raylib::ffi::DrawMeshInstanced(*l.outline.meshes, *l.outline.materials, l.batch.as_ptr(), n);
+                raylib::ffi::rlSetCullFace(raylib::ffi::rlCullMode::RL_CULL_FACE_BACK as i32);
+                raylib::ffi::DrawMeshInstanced(*l.model.meshes, *l.model.materials, l.batch.as_ptr(), n);
+            }
+            l.batch.clear();
+        }
     }
 }
 
 /// Lê um `.vox`, junta as faces dos voxels (`voxel_mesh`) e monta o modelo do raylib. Devolve também
 /// os cantos da caixa do modelo.
-fn load_model(rl: &mut RaylibHandle, thread: &RaylibThread, path: &str) -> Result<(Model, Vector3, Vector3), String> {
+fn load_model(rl: &mut RaylibHandle, thread: &RaylibThread, path: &str) -> Result<(Model, Model, Vector3, Vector3), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
     let mesh = VoxelGrid::parse(&bytes).and_then(|g| g.mesh()).map_err(|e| format!("{path}: {e}"))?;
     let vertices: Vec<Vector3> = mesh.vertices.iter().map(|v| Vector3::new(v[0], v[1], v[2])).collect();
@@ -106,5 +148,27 @@ fn load_model(rl: &mut RaylibHandle, thread: &RaylibThread, path: &str) -> Resul
     let built = Mesh::gen_mesh(&vertices, &texcoords).normals(&normals).colors(&colors).indices(&mesh.indices).build(thread).map_err(|e| format!("{path}: {e:?}"))?;
     // o modelo passa a ser o dono da malha
     let model = rl.load_model_from_mesh(thread, unsafe { built.make_weak() }).map_err(|e| format!("{path}: {e:?}"))?;
-    Ok((model, min, max))
+    // a malha do contorno: as mesmas posições, com a normal de cada vértice igual à média das normais dos vértices naquele ponto
+    let smooth = smoothed_normals(&vertices, &normals);
+    let outline_mesh = Mesh::gen_mesh(&vertices, &texcoords).normals(&smooth).colors(&colors).indices(&mesh.indices).build(thread).map_err(|e| format!("{path}: {e:?}"))?;
+    let outline = rl.load_model_from_mesh(thread, unsafe { outline_mesh.make_weak() }).map_err(|e| format!("{path}: {e:?}"))?;
+    Ok((model, outline, min, max))
+}
+
+/// Para cada vértice, a média (normalizada) das normais de todos os vértices na mesma posição: os cantos
+/// do contorno andam todos na mesma direção e a malha não abre nas quinas.
+fn smoothed_normals(vertices: &[Vector3], normals: &[Vector3]) -> Vec<Vector3> {
+    let key = |v: &Vector3| ((v.x * 1000.0).round() as i64, (v.y * 1000.0).round() as i64, (v.z * 1000.0).round() as i64);
+    let mut sums: std::collections::HashMap<(i64, i64, i64), Vector3> = std::collections::HashMap::new();
+    for (v, n) in vertices.iter().zip(normals) {
+        let e = sums.entry(key(v)).or_insert_with(Vector3::zero);
+        *e += *n;
+    }
+    vertices
+        .iter()
+        .map(|v| {
+            let s = sums[&key(v)];
+            if s.length() > 1e-6 { s.normalize() } else { Vector3::new(0.0, 1.0, 0.0) }
+        })
+        .collect()
 }
