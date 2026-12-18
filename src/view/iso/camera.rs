@@ -35,7 +35,8 @@ impl OrbitCamera {
 
     /// Gira a partir do movimento do mouse, em pixels.
     pub fn orbit(&mut self, dx: f32, dy: f32) {
-        self.yaw += dx * 0.008;
+        // arrastar "empurra" a cena: a frente do motor acompanha o mouse
+        self.yaw -= dx * 0.008;
         self.pitch = (self.pitch + dy * 0.008).clamp(-1.4, 1.4);
     }
 

@@ -15,5 +15,5 @@ mod design;
 #[cfg(test)]
 mod tests;
 
-pub use builder::rotary_engine;
+pub use builder::{rotary_engine, rotary_engine_from};
 pub use design::RotaryEngine;

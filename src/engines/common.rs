@@ -28,27 +28,34 @@ pub trait Reciprocating {
 
 /// Número de cilindros: só as contagens que existiram (`values`, em ordem crescente).
 pub const fn cylinders_param(values: &'static [i32], default: i32) -> ParamSpec {
-    ParamSpec { key: "cylinders", label: "cylinders", unit: "", domain: Domain::Values(values), default }
+    ParamSpec { key: "cylinders", label: "cylinders", unit: "", domain: Domain::Values(values), default, scale: 1 }
 }
 
-/// Diâmetro do cilindro e curso, comuns a todos os alternativos. Os padrões são os da
-/// `Geometry::standard()`, e os limites mantêm os blocos dentro do espaçamento entre moentes.
-pub fn geometry_params() -> [ParamSpec; 2] {
+/// Medidas do pistão: diâmetro, curso, biela e relação de compressão. Os padrões são os da
+/// `Geometry::standard()`; os limites mantêm os blocos dentro do espaçamento entre moentes.
+pub fn geometry_params() -> [ParamSpec; 4] {
     [
-        ParamSpec { key: "bore", label: "bore", unit: "mm", domain: Domain::Range { min: 64, max: 86, step: 2 }, default: 78 },
-        ParamSpec { key: "stroke", label: "stroke", unit: "mm", domain: Domain::Range { min: 60, max: 90, step: 2 }, default: 76 },
+        ParamSpec { key: "bore", label: "bore", unit: "mm", domain: Domain::Range { min: 64, max: 86, step: 2 }, default: 78, scale: 1 },
+        ParamSpec { key: "stroke", label: "stroke", unit: "mm", domain: Domain::Range { min: 60, max: 90, step: 2 }, default: 76, scale: 1 },
+        ParamSpec { key: "rod", label: "rod length", unit: "mm", domain: Domain::Range { min: 100, max: 180, step: 2 }, default: 130, scale: 1 },
+        ParamSpec { key: "compression", label: "compression", unit: ":1", domain: Domain::Range { min: 80, max: 140, step: 5 }, default: 100, scale: 10 },
     ]
 }
 
-/// Todos os parâmetros de um motor alternativo: cilindros, diâmetro e curso.
+/// Todos os parâmetros de um motor alternativo: cilindros e as medidas do pistão.
 pub fn reciprocating_params(cylinders: ParamSpec) -> Vec<ParamSpec> {
-    let [bore, stroke] = geometry_params();
-    vec![cylinders, bore, stroke]
+    let [bore, stroke, rod, compression] = geometry_params();
+    vec![cylinders, bore, stroke, rod, compression]
 }
 
-/// Lê diâmetro e curso de `params` sobre a geometria padrão.
+/// Lê as medidas de `params` sobre a geometria padrão.
 fn geometry_from(params: &Params) -> Geometry {
-    Geometry::standard().with_bore(params.get("bore") as f32).with_stroke(params.get("stroke") as f32)
+    let [_, _, _, compression] = geometry_params();
+    Geometry::standard()
+        .with_bore(params.get("bore") as f32)
+        .with_stroke(params.get("stroke") as f32)
+        .with_rod(params.get("rod") as f32)
+        .with_compression(compression.real(params.get("compression")))
 }
 
 /// Valida os parâmetros de geometria. `design` só aparece na mensagem.
@@ -59,8 +66,8 @@ fn check_geometry(design: &str, params: &Params) -> Result<(), BuildError> {
     Ok(())
 }
 
-/// Lê `cylinders`, `bore` e `stroke` de `params`, validando diâmetro e curso. `design` só aparece
-/// na mensagem de erro; a contagem de cilindros quem valida é o builder do motor.
+/// Lê `cylinders` e as medidas de `params`, validando-as. `design` só aparece na mensagem de erro;
+/// a contagem de cilindros quem valida é o builder do motor.
 pub fn reciprocating_args(design: &str, params: &Params) -> Result<(usize, Geometry), BuildError> {
     check_geometry(design, params)?;
     Ok((params.get("cylinders") as usize, geometry_from(params)))
@@ -69,7 +76,7 @@ pub fn reciprocating_args(design: &str, params: &Params) -> Result<(usize, Geome
 /// A parte de baixo que os motores de pistão e biela têm em comum: virabrequim, cilindros, bloco e
 /// pistões. `pin_spacing` é a distância entre moentes, que cada motor escolhe.
 pub fn reciprocating_bottom_end(line: AssemblyLineBuilder, geometry: Geometry, pin_spacing: f32) -> AssemblyLineBuilder {
-    line.bottom_end(CrankshaftStation::new(geometry.crank(true, pin_spacing)))
+    line.piston(geometry.specs(0)).bottom_end(CrankshaftStation::new(geometry.crank(true, pin_spacing)))
         .bottom_end(CylindersStation::new(geometry))
         .bottom_end(BlocksStation::new(BlockSpec::default()))
         .bottom_end(PistonsStation::new(geometry.piston()))

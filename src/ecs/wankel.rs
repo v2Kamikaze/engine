@@ -62,6 +62,17 @@ pub struct RotorShape {
 }
 
 impl RotorShape {
+    /// A mesma forma com outro raio gerador, excentricidade e largura. A flecha das faces cresce com
+    /// o raio e as engrenagens seguem a excentricidade (raios primitivos `3e` e `2e`, que dão a
+    /// relação 3:1 e diferença `e`); os dentes e as posições das portas e das velas ficam.
+    pub fn with_dimensions(mut self, r: f32, e: f32, width: f32) -> Self {
+        self.sagitta *= r / self.r;
+        self.gears.rotor_r = 3.0 * e;
+        self.gears.fixed_r = 2.0 * e;
+        (self.r, self.e, self.width) = (r, e, width);
+        self
+    }
+
     /// Ponto da carcaça, relativo ao eixo, no parâmetro `u`.
     pub fn housing_point(&self, u: f32) -> Vector2 {
         Vector2::new(self.r * u.cos() + self.e * (3.0 * u).cos(), self.r * u.sin() + self.e * (3.0 * u).sin())

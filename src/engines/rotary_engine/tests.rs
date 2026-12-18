@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
     data::RotorData,
-    ecs::{kinematics, Chamber, WankelRotor},
+    ecs::{kinematics, Chamber, RotorShape, WankelRotor},
+    ecu::RotarySpecs,
     ecu::firing::assert_one_at_a_time,
 };
 use hecs::{Entity, World};
@@ -67,12 +68,9 @@ fn chamber_fires_at_the_waist() {
     }
 }
 
-/// O rotor não pode atravessar a carcaça: a folga do contorno do rotor até a carcaça é positiva
-/// em todo o giro.
-#[test]
-fn rotor_stays_inside_the_housing() {
-    let shape = RotorData::mazda_13b().unwrap().shape;
-    let housing = shape.housing_outline(2880);
+/// Menor folga entre a face do rotor e a carcaça em todo o giro (negativa se a atravessa).
+fn worst_clearance(shape: &RotorShape, step_deg: usize, points: usize) -> f32 {
+    let housing = shape.housing_outline(1440);
     let inside = |p: Vector2| {
         let mut c = false;
         for i in 0..housing.len() {
@@ -84,19 +82,67 @@ fn rotor_stays_inside_the_housing() {
         c
     };
     let mut worst = f32::MAX;
-    for deg in (0..1080).step_by(5) {
+    for deg in (0..1080).step_by(step_deg) {
         let theta = (deg as f32).to_radians();
         let center = Vector2::new(theta.cos(), theta.sin()) * shape.e;
         for k in 0..3 {
-            let flank = shape.flank(center, theta / 3.0, k, 24);
+            let flank = shape.flank(center, theta / 3.0, k, points);
             for p in &flank[1..flank.len() - 1] {
                 let d = housing.iter().map(|h| (*h - *p).length()).fold(f32::MAX, f32::min);
                 worst = worst.min(if inside(*p) { d } else { -d });
             }
         }
     }
+    worst
+}
+
+/// O rotor não pode atravessar a carcaça: a folga do contorno do rotor até a carcaça é positiva
+/// em todo o giro.
+#[test]
+fn rotor_stays_inside_the_housing() {
+    let worst = worst_clearance(&RotorData::mazda_13b().unwrap().shape, 5, 24);
     println!("worst clearance: {worst:.2} mm");
     assert!(worst > 0.0);
+}
+
+/// Em todas as combinações de raio e excentricidade que a interface permite, o rotor fica dentro da
+/// carcaça com ao menos 1 mm de folga.
+#[test]
+fn every_allowed_size_keeps_the_rotor_inside_the_housing() {
+    let base = RotorData::mazda_13b().unwrap().shape;
+    for r in RotaryEngine::RADIUS.values() {
+        for e in RotaryEngine::ECCENTRICITY.values() {
+            let shape = base.with_dimensions(r as f32, e as f32, 80.0);
+            let worst = worst_clearance(&shape, 15, 12);
+            assert!(worst > 1.0, "R={r} e={e}: clearance {worst:.2} mm");
+        }
+    }
+}
+
+/// A cilindrada do rotor vem da geometria: a área da câmara (entre a carcaça e a face) ao longo do
+/// giro, vezes a largura, varia entre um mínimo e um máximo, e a diferença é `3√3 · R · e · b`.
+#[test]
+fn chamber_area_swing_matches_the_displacement_formula() {
+    let base = RotorData::mazda_13b().unwrap().shape;
+    for (r, e, width) in [(105.0, 15.0, 80.0), (100.0, 12.0, 60.0), (125.0, 16.0, 100.0), (115.0, 14.0, 70.0)] {
+        let shape = base.with_dimensions(r, e, width);
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for deg in 0..1080 {
+            let alpha = (deg as f32).to_radians() / 3.0;
+            let center = Vector2::new((alpha * 3.0).cos(), (alpha * 3.0).sin()) * e;
+            let (housing, flank) = shape.chamber_sides(Vector2::zero(), center, alpha, 0, 720);
+            // polígono: o arco da carcaça de um apex ao outro e a volta pela face do rotor
+            let polygon: Vec<Vector2> = housing.iter().copied().chain(flank.iter().rev().copied()).collect();
+            let area = (0..polygon.len()).map(|i| {
+                let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
+                a.x * b.y - b.x * a.y
+            }).sum::<f32>().abs() / 2.0;
+            (lo, hi) = (lo.min(area), hi.max(area));
+        }
+        let from_geometry = (hi - lo) * width;
+        let formula = RotarySpecs { rotors: 1, r, e, width, compression: 9.0 }.chamber_volume();
+        assert!((from_geometry - formula).abs() / formula < 2e-3, "R={r} e={e} b={width}: geometry {from_geometry} vs formula {formula}");
+    }
 }
 
 /// Cada apex fica sobre a carcaça (é o que a vedação toca).

@@ -4,6 +4,7 @@
 //! catálogo partem da geometria padrão para serem comparáveis lado a lado. Um motor com outro
 //! tipo de mecanismo (rotativo, por exemplo) não usa isto: monta as próprias peças.
 
+use crate::ecu::PistonSpecs;
 use super::{CrankSpec, CrankcaseSpec, CylinderSpec, PistonSpec};
 
 /// Distância entre moentes ao longo do eixo (vista isométrica), em um motor em linha.
@@ -19,11 +20,13 @@ pub struct Geometry {
     pub rod: f32,
     /// Folga entre o pistão no PMS e o plano do cabeçote.
     pub clearance: f32,
+    /// Relação de compressão (termodinâmica: não muda o desenho, só a ECU).
+    pub compression: f32,
 }
 
 impl Geometry {
     pub const fn standard() -> Self {
-        Self { bore: 78.0, throw_radius: 38.0, rod: 130.0, clearance: 26.0 }
+        Self { bore: 78.0, throw_radius: 38.0, rod: 130.0, clearance: 26.0, compression: 10.0 }
     }
 
     pub fn with_bore(mut self, bore: f32) -> Self {
@@ -35,6 +38,21 @@ impl Geometry {
     pub fn with_stroke(mut self, stroke: f32) -> Self {
         self.throw_radius = stroke / 2.0;
         self
+    }
+
+    pub fn with_rod(mut self, rod: f32) -> Self {
+        self.rod = rod;
+        self
+    }
+
+    pub fn with_compression(mut self, compression: f32) -> Self {
+        self.compression = compression;
+        self
+    }
+
+    /// As medidas que a ECU usa, para `cylinders` cilindros.
+    pub fn specs(&self, cylinders: usize) -> PistonSpecs {
+        PistonSpecs { cylinders, bore: self.bore, stroke: self.stroke(), rod: self.rod, compression: self.compression }
     }
 
     pub fn stroke(&self) -> f32 {

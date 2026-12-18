@@ -1,0 +1,42 @@
+//! Calibração da ECU: os números empíricos (eficiência volumétrica, atrito, pressão do coletor...)
+//! que não saem de uma fórmula geométrica. Vêm de `data/ecu/tune.toml`, cada um com a sua proveniência.
+
+use serde::Deserialize;
+
+/// Constantes e condições comuns a todos os motores.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Shared {
+    pub ambient_kpa: f32,
+    pub intake_temp_k: f32,
+    pub gas_constant: f32,
+    pub idle_map_kpa: f32,
+    /// Piso da pressão do coletor com a borboleta fechada em rotação alta.
+    pub min_map_kpa: f32,
+    pub wot_map_kpa: f32,
+    pub stoich_afr: f32,
+    pub lambda_wot: f32,
+    pub lhv_mj_per_kg: f32,
+    pub gamma: f32,
+}
+
+/// O que muda de um tipo de motor para outro.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Kind {
+    pub ve_peak: f32,
+    pub ve_peak_rpm: f32,
+    /// Queda da eficiência volumétrica por (krpm)^2 de distância do pico.
+    pub ve_droop: f32,
+    /// Fração do rendimento de Otto ideal que o motor real aproveita.
+    pub efficiency_factor: f32,
+    /// Atrito (FMEP, kPa) = a + b*v + c*v^2, com `v` a velocidade média do pistão (ou do curso da excêntrica).
+    pub friction_a: f32,
+    pub friction_b: f32,
+    pub friction_c: f32,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Tune {
+    pub shared: Shared,
+    pub piston: Kind,
+    pub rotary: Kind,
+}

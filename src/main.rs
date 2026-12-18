@@ -3,7 +3,7 @@
 use engine::{
     assembly::{despawn_engine, AssemblyLine, EngineConfig},
     ecs,
-    ecu::Revs,
+    ecu::{Revs, Throttle, Tune},
     engines,
     library::Library,
     ui::{self, configurator::Configurator},
@@ -38,6 +38,8 @@ fn main() {
     let mut configurator = Configurator::default();
     let mut line: Rc<AssemblyLine> = library.get(&config);
     let mut revs = Revs::default();
+    let mut throttle = Throttle::default();
+    let tune: Tune = engine::data::TuneData::standard().expect("a calibracao da ECU esta embutida e valida").tune;
     let mut paused = false;
     let mut rng = ecs::Rng::new(0x9E37_79B9);
     // o clique que começou fora da interface é que gira a câmera (clicar nos botões não gira)
@@ -88,6 +90,12 @@ fn main() {
         if rl.is_key_down(KeyboardKey::KEY_DOWN) {
             revs.lower(dt);
         }
+        if rl.is_key_down(KeyboardKey::KEY_W) {
+            throttle.open(dt);
+        }
+        if rl.is_key_down(KeyboardKey::KEY_S) {
+            throttle.close(dt);
+        }
         // a cena gira no RPM da animação, não no real
         for s in world.query_mut::<&mut ecs::Spin>() {
             s.rpm = revs.visual_rpm();
@@ -106,7 +114,7 @@ fn main() {
         view::gauge::rpm_gauge(revs.rpm(), &mut d, layout.gauge_center, layout.gauge_radius, view::gauge::LINE);
 
         let fps = d.get_fps();
-        ui::hud::draw(&mut d, &layout, &line, &revs, paused, fps);
+        ui::hud::draw(&mut d, &layout, &line, &revs, &throttle, &tune, paused, fps);
         configurator.draw(&mut d, &layout, library.registry(), &config, &line);
     }
 }

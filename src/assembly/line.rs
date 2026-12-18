@@ -1,7 +1,7 @@
 use super::{BuildContext, BuildError, CylinderSlot, Product, Station};
 use crate::{
     ecs::{Engine, PartOf},
-    ecu::Cycle,
+    ecu::{Cycle, PistonSpecs, RotarySpecs, Specs},
     ecu::firing::{FiringGeometry, FiringPlan, FiringSpec},
 };
 use hecs::{Entity, World};
@@ -19,15 +19,21 @@ pub struct AssemblyLine {
     top_end: Vec<Box<dyn Station>>,
     unit: &'static str,
     unit_count: usize,
+    specs: Specs,
 }
 
 impl AssemblyLine {
     pub fn builder(name: impl Into<String>) -> AssemblyLineBuilder {
-        AssemblyLineBuilder { name: name.into(), cycle: Cycle::FourStroke, slots: Vec::new(), firing: None, bottom_end: Vec::new(), top_end: Vec::new(), unit: "cylinder", unit_count: None }
+        AssemblyLineBuilder { name: name.into(), cycle: Cycle::FourStroke, slots: Vec::new(), firing: None, bottom_end: Vec::new(), top_end: Vec::new(), unit: "cylinder", unit_count: None, specs: None }
     }
 
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// As medidas do motor (cilindrada, compressão...), calculadas das medidas dele.
+    pub fn specs(&self) -> &Specs {
+        &self.specs
     }
 
     pub fn cylinder_count(&self) -> usize {
@@ -96,6 +102,7 @@ pub struct AssemblyLineBuilder {
     top_end: Vec<Box<dyn Station>>,
     unit: &'static str,
     unit_count: Option<usize>,
+    specs: Option<Specs>,
 }
 
 impl AssemblyLineBuilder {
@@ -108,6 +115,18 @@ impl AssemblyLineBuilder {
     pub fn units(mut self, unit: &'static str, count: usize) -> Self {
         self.unit = unit;
         self.unit_count = Some(count);
+        self
+    }
+
+    /// Motor de pistão e biela: as medidas de um cilindro (a contagem vem da planta).
+    pub fn piston(mut self, specs: PistonSpecs) -> Self {
+        self.specs = Some(Specs::Piston(specs));
+        self
+    }
+
+    /// Motor rotativo.
+    pub fn rotary(mut self, specs: RotarySpecs) -> Self {
+        self.specs = Some(Specs::Rotary(specs));
         self
     }
 
@@ -147,6 +166,11 @@ impl AssemblyLineBuilder {
             }
             have.extend_from_slice(station.provides());
         }
+        let specs = match self.specs {
+            Some(Specs::Piston(p)) => Specs::Piston(PistonSpecs { cylinders: self.slots.len(), ..p }),
+            Some(rotary) => rotary,
+            None => return Err(BuildError::InvalidParam(format!("{}: o motor não declarou as medidas", self.name))),
+        };
         let unit_count = self.unit_count.unwrap_or(self.slots.len());
         let axes: Vec<f64> = self.slots.iter().map(|s| s.angle_deg as f64 - 90.0).collect();
         let pins: Vec<usize> = self.slots.iter().map(|s| s.pin).collect();
@@ -155,6 +179,6 @@ impl AssemblyLineBuilder {
         };
         let geometry = FiringGeometry { axes_deg: &axes, pins: &pins, period_deg: self.cycle.period().to_degrees(), fire_phase_deg: self.cycle.fire_phase_deg() };
         let plan = spec.plan(&geometry).map_err(|e| BuildError::InvalidParam(format!("{}: {e}", self.name)))?;
-        Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end: self.top_end, unit: self.unit, unit_count })
+        Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end: self.top_end, unit: self.unit, unit_count, specs })
     }
 }

@@ -19,9 +19,24 @@ pub struct ParamSpec {
     pub unit: &'static str,
     pub domain: Domain,
     pub default: i32,
+    /// Os valores são inteiros; `scale` os divide para mostrar (10 = uma casa decimal: 105 mostra 10.5).
+    pub scale: i32,
 }
 
 impl ParamSpec {
+    /// O valor na unidade real (`105` com `scale` 10 é `10.5`).
+    pub fn real(&self, value: i32) -> f32 {
+        value as f32 / self.scale as f32
+    }
+
+    /// O valor como aparece na interface.
+    pub fn text(&self, value: i32) -> String {
+        match self.scale {
+            1 => value.to_string(),
+            s => format!("{:.*}", (s as f32).log10().round() as usize, value as f32 / s as f32),
+        }
+    }
+
     /// Todos os valores aceitos, em ordem crescente.
     pub fn values(&self) -> Vec<i32> {
         match self.domain {
@@ -42,15 +57,15 @@ impl ParamSpec {
         if self.contains(value) {
             return Ok(());
         }
-        Err(BuildError::InvalidParam(format!("{design}: {} accepts {} (got {value})", self.label, self.rule())))
+        Err(BuildError::InvalidParam(format!("{design}: {} accepts {} (got {})", self.label, self.rule(), self.text(value))))
     }
 
     /// A regra em texto: `4 to 16, step 2` ou `5, 6`.
     pub fn rule(&self) -> String {
         match self.domain {
-            Domain::Range { min, max, step: 1 } => format!("{min} to {max}"),
-            Domain::Range { min, max, step } => format!("{min} to {max}, step {step}"),
-            Domain::Values(values) => values.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", "),
+            Domain::Range { min, max, step: 1 } => format!("{} to {}", self.text(min), self.text(max)),
+            Domain::Range { min, max, step } => format!("{} to {}, step {}", self.text(min), self.text(max), self.text(step)),
+            Domain::Values(values) => values.iter().map(|&v| self.text(v)).collect::<Vec<_>>().join(", "),
         }
     }
 

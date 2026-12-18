@@ -1,0 +1,64 @@
+# Calibração da ECU: números que não saem de uma fórmula geométrica, só de medição empírica ou de
+# escolha do modelo. Cada número tem uma entrada em [provenance]: "source: ..." (fonte), "model: ..."
+# (escolha do modelo, ajustável aqui) ou "memory: ..." (de memória, não conferido).
+# Nenhum destes valores foi calibrado contra a curva de um motor real: os resultados são do MODELO.
+# Unidades: kPa, K, MJ/kg, m/s, RPM.
+
+[shared]
+ambient_kpa = 101.325
+intake_temp_k = 300.0
+gas_constant = 287.05
+idle_map_kpa = 35.0
+min_map_kpa = 10.0
+wot_map_kpa = 95.0
+stoich_afr = 14.7
+lambda_wot = 0.88
+lhv_mj_per_kg = 44.0
+gamma = 1.3
+
+# Motores de pistão (4 tempos: um ciclo a cada 2 voltas).
+[piston]
+ve_peak = 0.90
+ve_peak_rpm = 4500.0
+ve_droop = 0.012
+efficiency_factor = 0.75
+friction_a = 40.0
+friction_b = 2.0
+friction_c = 0.12
+
+# Rotativo (uma combustão por rotor a cada volta do eixo). A velocidade do atrito é a do curso
+# da excêntrica: 2 * (2 e) * RPM / 60.
+[rotary]
+ve_peak = 0.85
+ve_peak_rpm = 5500.0
+ve_droop = 0.010
+efficiency_factor = 0.70
+friction_a = 50.0
+friction_b = 8.0
+friction_c = 1.0
+
+[provenance]
+"shared.ambient_kpa" = "source: atmosfera padrão ao nível do mar, 101,325 kPa"
+"shared.intake_temp_k" = "model: ar de admissão a 300 K (27 C)"
+"shared.gas_constant" = "source: constante do ar seco, 287,05 J/(kg K)"
+"shared.idle_map_kpa" = "model: pressão do coletor em marcha lenta; fontes consultadas divergem (25 a 45 kPa contra 57 a 71 kPa)"
+"shared.min_map_kpa" = "model: piso do vácuo do coletor com a borboleta fechada em rotação alta"
+"shared.wot_map_kpa" = "model: coletor com borboleta toda aberta; fontes dão 95 a 101 kPa"
+"shared.stoich_afr" = "source: relação ar/combustível estequiométrica da gasolina, 14,7:1"
+"shared.lambda_wot" = "model: mistura rica de potência máxima (lambda 0,88)"
+"shared.lhv_mj_per_kg" = "memory: poder calorífico inferior da gasolina, perto de 44 MJ/kg, não conferido"
+"shared.gamma" = "model: razão de calores específicos efetiva da mistura queimada"
+"piston.ve_peak" = "model: eficiência volumétrica máxima de um aspirado; uma fonte secundária deu 80 a 90%"
+"piston.ve_peak_rpm" = "model: rotação do pico de eficiência volumétrica"
+"piston.ve_droop" = "model: queda quadrática da eficiência volumétrica por (krpm)^2 de distância do pico"
+"piston.efficiency_factor" = "model: fração do rendimento de Otto ideal que o motor real aproveita"
+"piston.friction_a" = "model: atrito (FMEP) constante, em kPa; forma A + B*Sp + C*Sp^2 como nos modelos tipo Chen-Flynn, coeficientes escolhidos"
+"piston.friction_b" = "model: atrito (FMEP) linear na velocidade média do pistão, kPa por m/s"
+"piston.friction_c" = "model: atrito (FMEP) quadrático na velocidade média do pistão, kPa por (m/s)^2"
+"rotary.ve_peak" = "model: eficiência volumétrica máxima do rotativo"
+"rotary.ve_peak_rpm" = "model: rotação do pico de eficiência volumétrica"
+"rotary.ve_droop" = "model: queda quadrática da eficiência volumétrica por (krpm)^2 de distância do pico"
+"rotary.efficiency_factor" = "model: fração do rendimento de Otto ideal aproveitada (câmara comprida e vedação pior que a do pistão)"
+"rotary.friction_a" = "model: atrito constante, em kPa"
+"rotary.friction_b" = "model: atrito linear na velocidade do curso da excêntrica, kPa por m/s"
+"rotary.friction_c" = "model: atrito quadrático na velocidade do curso da excêntrica, kPa por (m/s)^2"

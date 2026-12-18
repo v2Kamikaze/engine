@@ -157,3 +157,41 @@ fn station_order_is_validated() {
         .build();
     assert!(matches!(line, Err(BuildError::MissingProduct { .. })));
 }
+
+/// A litragem acompanha os parâmetros: em todo motor de pistão, a cilindrada que a linha informa
+/// é `π/4 · diâmetro² · curso · cilindros` (calculada aqui à parte), e a biela e a compressão não a mudam.
+#[test]
+fn displacement_follows_the_parameters_of_every_piston_engine() {
+    use crate::ecu::Specs;
+    let reg = registry();
+    for config in all_configs(&reg) {
+        let design = reg.get(config.design).unwrap();
+        let cylinders = config.params.get("cylinders") as f64;
+        for (bore, stroke, rod, compression) in [(78, 76, 130, 100), (64, 90, 180, 140), (86, 60, 100, 80)] {
+            let mut config = config.clone();
+            for (key, value) in [("bore", bore), ("stroke", stroke), ("rod", rod), ("compression", compression)] {
+                config.params.set(key, value);
+            }
+            let line = design.build(&config.params).unwrap();
+            let Specs::Piston(p) = line.specs() else { panic!("{}: not a piston engine", config.design) };
+            let by_hand = cylinders * std::f64::consts::PI / 4.0 * (bore as f64).powi(2) * stroke as f64 / 1000.0;
+            assert!((p.displacement_cc() as f64 - by_hand).abs() < by_hand * 1e-5, "{} x{cylinders} {bore}x{stroke}: {} vs {by_hand}", config.design, p.displacement_cc());
+            assert_eq!((p.cylinders as f64, p.rod, p.compression), (cylinders, rod as f32, compression as f32 / 10.0));
+        }
+    }
+}
+
+#[test]
+fn the_rotary_reports_its_dimensions() {
+    use crate::ecu::Specs;
+    let reg = registry();
+    let mut config = reg.default_config("rotary").unwrap();
+    for (key, value) in [("rotors", 3), ("radius", 120), ("eccentricity", 14), ("width", 90), ("compression", 95)] {
+        config.params.set(key, value);
+    }
+    let line = reg.get("rotary").unwrap().build(&config.params).unwrap();
+    let Specs::Rotary(r) = line.specs() else { panic!("not a rotary") };
+    assert_eq!((r.rotors, r.r, r.e, r.width, r.compression), (3, 120.0, 14.0, 90.0, 9.5));
+    let by_hand = 3.0 * 3.0 * 3f64.sqrt() * 120.0 * 14.0 * 90.0 / 1000.0;
+    assert!((r.displacement_cc() as f64 - by_hand).abs() < by_hand * 1e-5);
+}

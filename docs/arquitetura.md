@@ -168,6 +168,36 @@ O som sintetizado (módulo `audio/`: pulsos de disparo seguindo o plano de igni�
 8 bits) existiu nos commits `fc913c7` e `60bff68`; foi removido por enquanto e dá para recuperá-lo dali.
 No WSL ele precisava do pacote `libpulse0`.
 
+## ECU: medidas e cilindrada
+
+`ecu/specs.rs` calcula, só das medidas do motor, a cilindrada (`π/4 · diâmetro² · curso · cilindros`;
+no rotativo `3√3 · R · e · b` por rotor, mais as convenções 2x e 3x), o volume da câmara que dá a
+relação de compressão, o volume do cilindro em cada ângulo do virabrequim (biela-manivela), a razão
+biela/raio da manivela e a velocidade média do pistão (`2 · curso · rpm`). Diâmetro, curso, comprimento
+da biela e relação de compressão são parâmetros de todo motor de pistão; raio R, excentricidade e,
+largura e compressão são parâmetros do rotativo. A linha de montagem leva o `Specs` (`line.specs()`)
+e o painel SPECS da interface o mostra. A biela não entra na cilindrada, só na razão e na cinemática.
+
+Conferência: os testes comparam a fórmula com contas independentes (à mão, e a área real da câmara do
+rotativo ao longo do giro), e confirmam que toda combinação permitida de R e e mantém o rotor dentro da
+carcaça. A relação de compressão é um valor do modelo (não muda o desenho: a folga visual do cabeçote
+é fixa). Ainda não há torque, potência, pressão no coletor nem mistura: precisam de dados empíricos.
+
+## ECU: torque e potência
+
+`ecu::performance` calcula, de RPM e borboleta (`w`/`s`), o ponto de operação: pressão do coletor
+(MAP), vazão de ar e de combustível, mistura (lambda), pressões médias e torque/potência. O caminho:
+
+1. MAP: da borboleta fechada (cai com o RPM, porque o ar vem de uma passagem fixa) à toda aberta.
+2. Ar por ciclo `m = ρ·VE·V`, com `ρ = MAP/(R·T)` e `V` a cilindrada (no rotativo, a geométrica, 1 combustão por volta).
+3. Combustível `m/(14,7·λ)`; trabalho `W = η·m_comb·PCI`, com `η = fator·(1 − CR^(1−γ))`.
+4. `BMEP = IMEP − PMEP − FMEP`; `torque = BMEP·V/(2π·voltas por ciclo)` (4π no pistão, 2π no rotativo); `P = torque·ω`.
+
+Só os passos 2, 3 e 4 são identidades; **eficiência volumétrica, fator de rendimento, atrito, lambda
+e MAP são escolhas do modelo** (`data/ecu/tune.toml`, cada número com proveniência `source:`,
+`model:` ou `memory:`, exigida por teste). Nenhum foi calibrado contra a curva de um motor real.
+O painel PERFORMANCE mostra os números e as curvas de torque e potência, com o RPM de agora marcado.
+
 ## Interface responsiva
 
 A janela pode ser redimensionada (mínimo 900x700, `ui::MIN_WINDOW`). `ui/layout.rs` calcula a posição de
