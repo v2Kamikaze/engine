@@ -1,6 +1,6 @@
 use crate::{
     assembly::{BuildContext, BuildError, Product, Station},
-    ecs::{Chamber, RotorShape, WankelRotor},
+    ecs::{Chamber, RotorPlug, RotorShape, WankelRotor},
 };
 use raylib::prelude::Vector2;
 
@@ -47,6 +47,12 @@ impl Station for RotorsStation {
                 center: Vector2::zero(),
                 angle: 0.0,
             },)));
+        }
+        // duas velas por rotor, nos ângulos da carcaça
+        for &rotor in &rotors {
+            for deg in self.shape.ports.plug_degs {
+                ctx.world.spawn((RotorPlug { rotor, deg, glow: 0.0, last_phases: [None; 3] },));
+            }
         }
         for (i, slot) in ctx.slots.iter().enumerate() {
             // `t` voltas de deslocamento: a face é `(t + 1) mod 3` (ver `GEOMETRY_OFFSET_DEG`)

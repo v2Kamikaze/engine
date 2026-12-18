@@ -368,3 +368,69 @@ fn the_flame_spreads_from_the_spark_plug() {
     assert_eq!(run(385.0), (true, false), "5° depois do atraso: só perto da vela");
     assert_eq!(run(450.0), (true, true), "depois do atraso e da janela: tudo queimado");
 }
+
+/// O rotativo tem duas velas por rotor (uma em cada ângulo de `plug_degs`), e cada uma faísca uma vez por ignição de qualquer câmara do rotor, em qualquer rotação visual.
+#[test]
+fn the_rotary_has_spark_plugs_that_fire_with_its_chambers() {
+    use crate::ecs::{spark, Chamber, RotorPlug};
+    let reg = registry();
+    for rotors in [2, 3] {
+        let mut config = reg.default_config("rotary").unwrap();
+        config.params.set("rotors", rotors);
+        let line = reg.get("rotary").unwrap().build(&config.params).unwrap();
+        for rpm in [60.0f32, 200.0, 1200.0] {
+            let mut world = World::new();
+            line.assemble(&mut world, Vector2::zero(), rpm).unwrap();
+            let plugs = world.query::<&RotorPlug>().iter().count();
+            assert_eq!(plugs, 2 * rotors as usize, "{rotors} rotores");
+            let chambers = world.query::<&Chamber>().iter().count();
+            let dt = 1.0 / 60.0;
+            kinematics::step(&mut world, 0.0);
+            spark::step(&mut world, 0.0);
+            // 1 ciclo do rotativo = 3 voltas do eixo = 180/rpm s
+            let cycles = 4.0;
+            let frames = (cycles * 180.0 / rpm as f64 / dt as f64).ceil() as usize;
+            let mut count = 0;
+            for _ in 0..frames {
+                kinematics::step(&mut world, dt);
+                spark::step(&mut world, dt);
+                count += world.query::<&RotorPlug>().iter().filter(|p| p.glow >= 1.0).count();
+            }
+            // cada ignição acende as 2 velas do rotor dela
+            let expected = (chambers as f64 * cycles * 2.0).round();
+            assert!((count as f64 - expected).abs() <= 2.0 * chambers as f64, "{rotors} rotores a {rpm} rpm: {count} faíscas, esperava ~{expected}");
+        }
+    }
+}
+
+/// No rotativo a chama também nasce nas velas, um pouco depois da centelha: antes disso nada queima; depois só queima o
+/// gás perto delas, e no fim do crescimento queima o resto.
+#[test]
+fn the_rotary_flame_spreads_from_its_spark_plugs() {
+    use crate::ecs::{gas, Chamber, GasKind, RotaryGas, Rng};
+    let reg = registry();
+    let config = reg.default_config("rotary").unwrap();
+    let line = reg.get("rotary").unwrap().build(&config.params).unwrap();
+    let run = |phase_deg: f32| {
+        let mut world = World::new();
+        line.assemble(&mut world, Vector2::zero(), 60.0).unwrap();
+        let chamber = world.query::<(Entity, &Chamber)>().iter().next().map(|(e, _)| e).unwrap();
+        world.get::<&mut Chamber>(chamber).unwrap().phase = phase_deg.to_radians();
+        // `s` da primeira vela nesta câmara (a fase pode deixá-la fora; aí a chama sai do meio)
+        let plug_s = {
+            let c = world.get::<&Chamber>(chamber).unwrap();
+            let rotor = world.get::<&crate::ecs::WankelRotor>(c.rotor).unwrap();
+            rotor.shape.ports.plug_degs.iter().find_map(|&d| c.port_position(d)).unwrap_or(0.5)
+        };
+        let particle = |s: f32, t: f32| RotaryGas { chamber, s, t, vs: 0.0, vt: 0.0, kind: GasKind::Fresh };
+        let near = world.spawn((particle(plug_s, 0.08),));
+        let far = world.spawn((particle((plug_s + 0.45).min(0.95), 0.9),));
+        gas::step(&mut world, 1e-6, 0.0, &mut Rng::new(1));
+        let burning = |e: Entity| world.get::<&RotaryGas>(e).unwrap().kind == GasKind::Burning;
+        (burning(near), burning(far))
+    };
+    assert_eq!(run(539.0), (false, false), "antes da ignição");
+    assert_eq!(run(550.0), (false, false), "10° depois da centelha: o núcleo ainda se forma");
+    assert_eq!(run(565.0), (true, false), "5° depois do atraso: só perto da vela");
+    assert_eq!(run(640.0), (true, true), "depois do atraso e da janela: tudo queimado");
+}

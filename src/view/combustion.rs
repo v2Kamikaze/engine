@@ -2,7 +2,6 @@
 
 use super::palette::{GAS_BURNING, GAS_FRESH, GAS_SPENT};
 use crate::{ecs::*, ecu::ignition};
-use hecs::World;
 use raylib::prelude::*;
 
 const CHAMBER: Color = Color::new(8, 18, 22, 255);
@@ -20,11 +19,6 @@ pub fn chamber_color(chamber: &Chamber) -> Color {
     } else {
         CHAMBER
     }
-}
-
-/// Alguma câmara está no clarão da ignição (a vela faísca).
-pub fn sparking(world: &World) -> bool {
-    world.query::<&Chamber>().iter().any(|c| ignition::spark(c.cycle, c.phase) > 0.0)
 }
 
 /// Cor de uma partícula de gás.

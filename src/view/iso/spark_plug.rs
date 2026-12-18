@@ -28,8 +28,11 @@ const ARC_EDGE: Color = Color::new(140, 205, 255, 255);
 const WIDTH: f32 = 20.0;
 const LENGTH: f32 = 96.0;
 /// Do vão entre os eletrodos: a ponta do eletrodo central (a 6 unidades da base) e o topo do de massa (a 2).
-const ARC_TOP: f32 = 6.0;
-const ARC_BOTTOM: f32 = 2.0;
+pub const ARC_TOP: f32 = 6.0;
+pub const ARC_BOTTOM: f32 = 2.0;
+/// O modelo inteiro e a largura dele, em unidades do mundo da vela dos pistões (para o rotativo reduzir).
+pub const MODEL_LENGTH: f32 = LENGTH;
+pub const MODEL_WIDTH: f32 = WIDTH;
 
 /// Número pseudo-aleatório em -1..1 a partir de uma semente: o arco muda de forma a cada quadro, sem estado.
 fn jitter(seed: u32) -> f32 {
@@ -77,35 +80,37 @@ pub fn draw_sparks<D: RaylibDraw3D>(world: &World, d: &mut D) {
         let (deck, z, x) = (c.deck_h, c.z + plug.z_offset, plug.x);
         let seed = e.id().wrapping_mul(0x045D_9F3B).wrapping_add(glow.to_bits());
         let base = deck - plug.tip_depth;
-        let (top, bottom) = (base + ARC_TOP, base + ARC_BOTTOM);
-        // o arco: um zigue-zague de cubos entre a ponta central e o eletrodo de massa; o contorno azul fica por
-        // fora do núcleo branco
-        let steps = 5;
-        let mut points = Vec::new();
-        for i in 0..=steps {
-            let t = i as f32 / steps as f32;
-            let wobble = if i == 0 || i == steps { 0.0 } else { 1.0 };
-            let dx = jitter(seed.wrapping_add(i)) * 2.6 * wobble;
-            let dz = jitter(seed.wrapping_add(50 + i)) * 2.6 * wobble;
-            points.push(to3d(f.p(x + dx, top + (bottom - top) * t), z + dz));
+        let end = |h: f32| to3d(f.p(x, h), z);
+        arc(d, end(base + ARC_TOP), end(base + ARC_BOTTOM), glow, seed, 1.0);
+    }
+}
+
+/// O arco entre as pontas dos eletrodos (`top` e `bottom`, no mundo 3D): um zigue-zague de cubos com o contorno azul
+/// por fora do núcleo branco, e um ramo a mais quando a faísca está forte. `seed` muda a forma a cada quadro e
+/// `scale` ajusta o tamanho à vela (1 = a dos pistões).
+pub fn arc<D: RaylibDraw3D>(d: &mut D, top: Vector3, bottom: Vector3, glow: f32, seed: u32, scale: f32) {
+    let steps = 5;
+    let mut points = Vec::new();
+    for i in 0..=steps {
+        let t = i as f32 / steps as f32;
+        let wobble = if i == 0 || i == steps { 0.0 } else { 2.6 * scale };
+        let off = Vector3::new(jitter(seed.wrapping_add(i)), jitter(seed.wrapping_add(25 + i)), jitter(seed.wrapping_add(50 + i))) * wobble;
+        points.push(top + (bottom - top) * t + off);
+    }
+    let size = (1.6 + 1.6 * glow) * scale;
+    for w in points.windows(2) {
+        let n = 3;
+        for k in 0..n {
+            let q = w[0] + (w[1] - w[0]) * (k as f32 / n as f32);
+            d.draw_cube(q, size + 1.6 * scale, size + 1.6 * scale, size + 1.6 * scale, ARC_EDGE);
+            d.draw_cube(q, size, size, size, ARC_CORE);
         }
-        let size = 1.6 + 1.6 * glow;
-        for w in points.windows(2) {
-            let n = 3;
-            for k in 0..n {
-                let t = k as f32 / n as f32;
-                let q = w[0] + (w[1] - w[0]) * t;
-                d.draw_cube(q, size + 1.6, size + 1.6, size + 1.6, ARC_EDGE);
-                d.draw_cube(q, size, size, size, ARC_CORE);
-            }
-        }
-        // com a faísca forte, um ramo a mais
-        if glow > 0.6 {
-            let mid = points[points.len() / 2];
-            let side = Vector3::new(jitter(seed ^ 0x77) * 7.0, jitter(seed ^ 0x99) * 3.0, jitter(seed ^ 0x55) * 7.0);
-            for k in 1..=3 {
-                d.draw_cube(mid + side * (k as f32 / 3.0), size, size, size, ARC_CORE);
-            }
+    }
+    if glow > 0.6 {
+        let mid = points[points.len() / 2];
+        let side = Vector3::new(jitter(seed ^ 0x77) * 7.0, jitter(seed ^ 0x99) * 3.0, jitter(seed ^ 0x55) * 7.0) * scale;
+        for k in 1..=3 {
+            d.draw_cube(mid + side * (k as f32 / 3.0), size, size, size, ARC_CORE);
         }
     }
 }

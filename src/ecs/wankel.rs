@@ -159,6 +159,16 @@ pub struct WankelRotor {
     pub angle: f64,
 }
 
+/// Vela do rotativo, na carcaça a `deg` graus (ver `Ports::plug_degs`), no meio da largura do rotor. Faísca quando alguma câmara do rotor chega à fase da ignição (a câmara dispara no ponto das velas).
+pub struct RotorPlug {
+    pub rotor: Entity,
+    pub deg: f32,
+    /// Brilho da faísca: 1 na ignição, decai a 0 (calculado).
+    pub glow: f32,
+    /// Fase de cada face no quadro anterior, para achar o disparo entre dois quadros (calculado).
+    pub last_phases: [Option<f32>; 3],
+}
+
 /// Uma câmara: o espaço entre uma face do rotor e a carcaça. Faz o ciclo inteiro (admissão,
 /// compressão, expansão, escape) a cada volta do rotor, ou seja, a cada 3 do eixo.
 pub struct Chamber {

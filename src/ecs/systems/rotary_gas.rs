@@ -6,12 +6,21 @@ use super::{
     gas::{damping, inflow, ChamberSpace, Fate, Gas},
     rng::Rng,
 };
-use crate::{ecs::*, ecu::Stroke};
+use crate::{
+    ecs::*,
+    ecu::{
+        ignition::{IGNITION_DELAY_DEG, SPARK_WINDOW_DEG},
+        Stroke,
+    },
+};
 use hecs::{Entity, World};
 use std::collections::HashMap;
 
 /// Partículas novas por radiano de eixo com a porta aberta.
 const SPAWN_PER_RAD: f32 = 90.0;
+/// Até onde a frente de chama chega (nas coordenadas `s`, `t` da câmara, de 0 a 1) depois de `SPARK_WINDOW_DEG` de
+/// crescimento: do meio da carcaça ao canto mais longe da câmara são cerca de 1,1.
+const FLAME_REACH: f32 = 1.2;
 
 impl Gas for RotaryGas {
     fn chamber(&self) -> Entity {
@@ -32,6 +41,33 @@ pub struct RotaryChamber {
     stroke: Stroke,
     intake_s: Option<f32>,
     exhaust_s: Option<f32>,
+    /// A frente de chama: onde estão as velas na câmara (`s`; elas ficam na carcaça, `t` = 0) e o raio atingido.
+    flame: Option<(Vec<f32>, f32)>,
+}
+
+impl RotaryChamber {
+    /// O gás em (`s`, `t`) já foi tocado pela frente de chama de alguma vela?
+    fn burned(&self, s: f32, t: f32) -> bool {
+        let Some((plugs, radius)) = &self.flame else { return true };
+        plugs.iter().any(|ps| ((s - ps).powi(2) + t * t).sqrt() <= *radius)
+    }
+}
+
+/// A frente de chama de uma câmara: as velas que a cobrem agora (se nenhuma, o meio da carcaça) e o raio. A centelha salta
+/// na fase de ignição; a chama só começa `IGNITION_DELAY_DEG` depois (raio negativo: nada queima) e então cresce durante
+/// `SPARK_WINDOW_DEG`.
+fn flame(c: &Chamber, ports: &Ports) -> (Vec<f32>, f32) {
+    let mut plugs: Vec<f32> = ports.plug_degs.iter().filter_map(|&deg| c.port_position(deg)).collect();
+    if plugs.is_empty() {
+        plugs.push(0.5);
+    }
+    let since = c.phase.to_degrees() - c.cycle.fire_phase_deg() as f32 - IGNITION_DELAY_DEG;
+    let radius = match since {
+        s if s < 0.0 => -1.0,
+        s if s >= SPARK_WINDOW_DEG => f32::INFINITY,
+        s => s / SPARK_WINDOW_DEG * FLAME_REACH,
+    };
+    (plugs, radius)
 }
 
 impl ChamberSpace for RotarySpace {
@@ -49,6 +85,7 @@ impl ChamberSpace for RotarySpace {
                     stroke: c.cycle.stroke(c.phase),
                     intake_s: c.port_position(ports.intake_deg),
                     exhaust_s: c.port_position(ports.exhaust_deg),
+                    flame: Some(flame(c, &ports)),
                 };
                 Some((e, state))
             })
@@ -57,6 +94,10 @@ impl ChamberSpace for RotarySpace {
 
     fn stroke(chamber: &RotaryChamber) -> Stroke {
         chamber.stroke
+    }
+
+    fn flame_reaches(chamber: &RotaryChamber, p: &RotaryGas) -> bool {
+        chamber.burned(p.s, p.t)
     }
 
     fn advance(st: &RotaryChamber, p: &mut RotaryGas, dt: f32, dcrank: f32, rng: &mut Rng) -> Fate {

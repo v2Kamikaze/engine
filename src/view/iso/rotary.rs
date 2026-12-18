@@ -4,11 +4,12 @@
 use super::{
     assets::Part,
     painter::{aim, to3d, Painter},
+    spark_plug,
 };
 use crate::{
     ecs::*,
     view::{
-        combustion::{chamber_color, gas_color, sparking},
+        combustion::{chamber_color, gas_color},
         palette::{EXHAUST, GREY, INTAKE, ORANGE, PISTON},
     },
 };
@@ -25,6 +26,9 @@ const END_PLATE: f32 = 8.0;
 const RIB: f32 = 5.0;
 /// Folga entre o rotor e as placas das pontas.
 const GAP: f32 = 4.0;
+/// A vela do rotativo é a dos pistões nesta fração do tamanho, e a base entra tanto na câmara.
+const PLUG_SCALE: f32 = 0.6;
+const PLUG_SINK: f32 = 3.0;
 /// Quanto os canais saem da carcaça.
 const PORT_LENGTH: f32 = 28.0;
 /// Só uma em cada tantas partículas é desenhada (cada uma é um cubo).
@@ -67,7 +71,8 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
         housing(p, r);
         rotor(p, r);
         chambers(world, p, *e, r);
-        ports(p, r, sparking(world));
+        ports(p, r);
+        plugs(world, p, *e, r);
         gas(world, p, *e, r);
     }
 }
@@ -87,8 +92,8 @@ pub fn port_ends(world: &World) -> (Vec<Vector3>, Vec<Vector3>) {
     (intake, exhaust)
 }
 
-/// Os canais de admissão e escape e a vela, na carcaça de cada rotor.
-fn ports<D: RaylibDraw3D>(p: &mut Painter<D>, r: &RotorView, spark: bool) {
+/// Os canais de admissão e escape, na carcaça de cada rotor.
+fn ports<D: RaylibDraw3D>(p: &mut Painter<D>, r: &RotorView) {
     let s = &r.shape;
     let out = |deg: f32| {
         let at = r.origin + s.housing_point(deg.to_radians());
@@ -99,14 +104,28 @@ fn ports<D: RaylibDraw3D>(p: &mut Painter<D>, r: &RotorView, spark: bool) {
         let (at, dir) = out(deg);
         p.bar(Part::Cube, to3d(at + dir * HOUSING_WALL, r.z), to3d(at + dir * (HOUSING_WALL + PORT_LENGTH), r.z), 22.0, depth, color);
     }
-    // duas velas, uma em cada ponta do rotor
-    for deg in s.ports.plug_degs {
-        let (at, dir) = out(deg);
-        for dz in [-s.width * 0.25, s.width * 0.25] {
-            p.bar(Part::Cylinder, to3d(at + dir * (HOUSING_WALL * 0.5), r.z + dz), to3d(at + dir * (HOUSING_WALL + 20.0), r.z + dz), 8.0, 8.0, PISTON);
-            if spark {
-                p.d.draw_cube(to3d(at - dir * 4.0, r.z + dz), 9.0, 9.0, 9.0, Color::new(255, 245, 170, 255));
-            }
+}
+
+/// As velas (o modelo de voxel dos pistões, menor) fincadas na carcaça, com a base rente à superfície de dentro, e o arco
+/// quando faíscam.
+fn plugs<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, rotor: Entity, r: &RotorView) {
+    let s = &r.shape;
+    let scale = PLUG_SCALE;
+    let (length, width) = (spark_plug::MODEL_LENGTH * scale, spark_plug::MODEL_WIDTH * scale);
+    for (e, plug) in world.query::<(Entity, &RotorPlug)>().iter().filter(|(_, g)| g.rotor == rotor) {
+        let at = r.origin + s.housing_point(plug.deg.to_radians());
+        let dir = (at - r.origin).normalize();
+        let z = r.z;
+        // a base fica um pouco dentro da câmara para os eletrodos ficarem à vista
+        let base = to3d(at - dir * PLUG_SINK, z);
+        let along = to3d(dir, 0.0);
+        let top = base + along * length;
+        let d = top - base;
+        p.part(Part::SparkPlug, (base + top) * 0.5, aim(Vector2::new(d.x, d.y)), Vector3::new(width, length, width), Color::WHITE);
+        if plug.glow > 0.0 {
+            let seed = e.id().wrapping_mul(0x045D_9F3B).wrapping_add(plug.glow.to_bits());
+            let at_h = |h: f32| base + along * (h * scale);
+            spark_plug::arc(p.d, at_h(spark_plug::ARC_TOP), at_h(spark_plug::ARC_BOTTOM), plug.glow, seed, scale);
         }
     }
 }

@@ -41,9 +41,9 @@ fn simulate(line: &crate::assembly::AssemblyLine, frames: usize, mut check: impl
 /// leva o atraso mais a janela da centelha para cobrir a câmara: só depois dela a regra vale.
 fn no_fresh_gas_in_the_power_stroke<G: Gas>(world: &World, chambers: &[Entity]) {
     for &c in chambers {
-        let flame_spreading = world
-            .get::<&Cylinder>(c)
-            .is_ok_and(|cy| cy.phase.to_degrees() - cy.cycle.fire_phase_deg() as f32 <= crate::ecu::ignition::IGNITION_DELAY_DEG + crate::ecu::ignition::SPARK_WINDOW_DEG);
+        let since_fire = |phase: f32, fire: f64| phase.to_degrees() - fire as f32;
+        let spreading = crate::ecu::ignition::IGNITION_DELAY_DEG + crate::ecu::ignition::SPARK_WINDOW_DEG;
+        let flame_spreading = world.get::<&Cylinder>(c).map(|cy| since_fire(cy.phase, cy.cycle.fire_phase_deg())).or_else(|_| world.get::<&Chamber>(c).map(|ch| since_fire(ch.phase, ch.cycle.fire_phase_deg()))).is_ok_and(|since| since <= spreading);
         if stroke_of(world, c) == Stroke::Power && !flame_spreading {
             let fresh = world.query::<&G>().iter().filter(|g| g.chamber() == c && g.kind() == GasKind::Fresh).count();
             assert_eq!(fresh, 0, "fresh gas in a {:?} stroke", stroke_of(world, c));

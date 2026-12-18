@@ -1,6 +1,9 @@
 //! A faísca das velas: acende no instante da ignição de cada cilindro e apaga logo depois.
 
-use crate::{ecs::*, ecu::ignition};
+use crate::{
+    ecs::*,
+    ecu::{ignition, Cycle},
+};
 use hecs::{Entity, World};
 
 /// Quanto tempo (s) a faísca leva para apagar. É tempo de tela, não de ciclo: na animação rápida os
@@ -15,7 +18,26 @@ pub fn step(world: &mut World, dt: f32) {
         let Ok((cycle, phase)) = world.get::<&Cylinder>(cylinder).map(|c| (c.cycle, c.phase)) else { continue };
         let Ok(mut p) = world.get::<&mut SparkPlug>(plug) else { continue };
         let fired = p.last_phase.is_some_and(|prev| ignition::fired_between(cycle, prev, phase));
-        p.glow = if fired { 1.0 } else { (p.glow - dt / AFTERGLOW_S).max(0.0) };
+        p.glow = next_glow(p.glow, fired, dt);
         p.last_phase = Some(phase);
     }
+    step_rotary(world, dt);
+}
+
+/// As velas do rotativo: faíscam quando qualquer câmara do rotor delas cruza a fase da ignição.
+fn step_rotary(world: &mut World, dt: f32) {
+    let chambers: Vec<(Entity, usize, Cycle, f32)> = world.query::<&Chamber>().iter().map(|c| (c.rotor, c.face, c.cycle, c.phase)).collect();
+    for plug in world.query_mut::<&mut RotorPlug>() {
+        let mut fired = false;
+        for &(_, face, cycle, phase) in chambers.iter().filter(|c| c.0 == plug.rotor) {
+            fired |= plug.last_phases[face].is_some_and(|prev| ignition::fired_between(cycle, prev, phase));
+            plug.last_phases[face] = Some(phase);
+        }
+        plug.glow = next_glow(plug.glow, fired, dt);
+    }
+}
+
+/// 1 no instante da ignição; senão apaga com o tempo.
+fn next_glow(glow: f32, fired: bool, dt: f32) -> f32 {
+    if fired { 1.0 } else { (glow - dt / AFTERGLOW_S).max(0.0) }
 }

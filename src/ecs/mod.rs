@@ -18,5 +18,5 @@ pub use systems::spark;
 pub use systems::rng::Rng;
 pub use systems::rotary::geometry_angle;
 pub use wankel::{
-    Chamber, Gears, Ports, RotaryGas, RotorShape, WankelRotor, CHAMBER_SPAN_DEG, GEOMETRY_OFFSET_DEG,
+    Chamber, Gears, Ports, RotaryGas, RotorPlug, RotorShape, WankelRotor, CHAMBER_SPAN_DEG, GEOMETRY_OFFSET_DEG,
 };
