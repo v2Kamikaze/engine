@@ -206,6 +206,23 @@ e `turbo_wheel.vox` (a roda do compressor, que gira mais rápido quanto mais pre
 `TurbochargerStation` é acrescentada pela própria linha quando `boost > 0`, e a vista (`view/iso/turbo.rs`)
 o põe ao lado do motor. A câmera agora enquadra o motor na área livre entre os painéis (`Layout::engine_fit`).
 
+**Supercharger** (parâmetro `supercharger`, 0,0 a 1,0 bar, em todos os motores): compressor movido pelo
+virabrequim por correia. Fica em série depois do turbo (`PR_total = PR_turbo · PR_sc`), sopra desde a
+marcha lenta (sem atraso), e o que ele gasta sai do eixo: `m·cp·T·(PR^((γ−1)/γ) − 1)/(η_s·η_transmissão)`,
+descontado da BMEP (`blower drag` no painel). Com a borboleta fechando, o ar volta por um desvio e o
+supercharger deixa de comprimir. Não passa pelo escape, então não cria contrapressão (e, com o coletor
+acima da atmosfera, o bombeamento fica a favor). No 3D (`view/iso/supercharger.rs`): polia no nariz do
+virabrequim, correia até a polia dele e o corpo (`supercharger.vox`, `supercharger_pulley.vox`); o corpo
+a correia é a única ligação mecânica com o motor.
+
+**Tubulação** (`view/iso/plumbing.rs`): o escape sai das pontas dos coletores de escape (cobre; no rotativo, dos canais de
+escape de cada rotor) para a **entrada da turbina**, que é movida por esses gases, e dela segue o escapamento. O ar
+entra pelo filtro na boca do compressor, vai ao supercharger (se houver) e dali ao intercooler e às pontas dos
+coletores de admissão. O supercharger só recebe ar. Os tubos sobem, **passam por cima do cabeçote** e descem no destino (o escape num nível, o ar um pouco mais alto), em
+ângulo reto, com os cantos chanfrados e flanges. O ar do turbo desce na entrada (em cima) do supercharger, que sai pelo
+lado do motor e sobe ao intercooler, um bloco plano sobre o motor (como um top-mount); do intercooler o ar desce às
+pontas do coletor de admissão. A turbina e o compressor recebem e entregam por cima.
+
 O painel PERFORMANCE mostra os números e as curvas de torque e potência, com o RPM de agora marcado.
 
 ## Interface responsiva

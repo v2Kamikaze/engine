@@ -25,10 +25,14 @@ pub enum Part {
     Turbo,
     /// Roda do compressor, 12 x 4 x 12 voxels: gira em torno do y local.
     TurboWheel,
+    /// Supercharger tipo Roots, 36 x 32 x 28 voxels; a frente (polia) em -y local.
+    Supercharger,
+    /// Polia do supercharger, 14 x 4 x 14 voxels: gira em torno do y local.
+    SuperchargerPulley,
 }
 
 impl Part {
-    const ALL: [(Part, &'static str); 9] = [
+    const ALL: [(Part, &'static str); 11] = [
         (Part::Cylinder, "cylinder"),
         (Part::HalfTube, "half_tube"),
         (Part::Cube, "cube"),
@@ -38,6 +42,8 @@ impl Part {
         (Part::Housing, "housing"),
         (Part::Turbo, "turbo"),
         (Part::TurboWheel, "turbo_wheel"),
+        (Part::Supercharger, "supercharger"),
+        (Part::SuperchargerPulley, "supercharger_pulley"),
     ];
 }
 

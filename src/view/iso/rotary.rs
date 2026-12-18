@@ -72,6 +72,21 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
     }
 }
 
+/// As pontas dos canais de admissão e de escape de cada rotor (admissão, escape), onde os tubos do turbo
+/// e do supercharger se ligam.
+pub fn port_ends(world: &World) -> (Vec<Vector3>, Vec<Vector3>) {
+    let (mut intake, mut exhaust) = (Vec::new(), Vec::new());
+    for (_, r) in rotors(world) {
+        let s = &r.shape;
+        for (deg, list) in [(s.ports.intake_deg, &mut intake), (s.ports.exhaust_deg, &mut exhaust)] {
+            let at = r.origin + s.housing_point(deg.to_radians());
+            let dir = (at - r.origin).normalize();
+            list.push(to3d(at + dir * (HOUSING_WALL + PORT_LENGTH), r.z));
+        }
+    }
+    (intake, exhaust)
+}
+
 /// Os canais de admissão e escape e a vela, na carcaça de cada rotor.
 fn ports<D: RaylibDraw3D>(p: &mut Painter<D>, r: &RotorView, spark: bool) {
     let s = &r.shape;

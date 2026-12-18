@@ -103,9 +103,15 @@ fn main() {
 
         // a roda do turbo gira mais rápido quanto mais pressão ele faz (animação, não o RPM real do turbo)
         let boost = line.specs().boost_kpa();
-        let fill = if boost > 0.0 { ecu::operating_point(line.specs(), &tune, revs.rpm(), throttle.opening()).boost_kpa / boost } else { 0.0 };
+        let fill = if boost > 0.0 { ecu::operating_point(line.specs(), &tune, revs.rpm(), throttle.opening()).turbo_boost_kpa / boost } else { 0.0 };
         for t in world.query_mut::<&mut ecs::Turbocharger>() {
             t.speed_rpm = 30.0 + 210.0 * fill.clamp(0.0, 1.0);
+        }
+
+        // a polia do supercharger é movida por correia pelo virabrequim (animação)
+        for sc in world.query_mut::<&mut ecs::Supercharger>() {
+            // gira em proporção à polia do virabrequim; limitado para a animação não se confundir com o quadro a quadro
+            sc.speed_rpm = (revs.visual_rpm() * ecs::SUPERCHARGER_DRIVE_RATIO).min(500.0);
         }
 
         // simulação

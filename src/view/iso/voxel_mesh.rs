@@ -204,7 +204,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     const MODELS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/models");
-    const NAMES: [&str; 9] = ["cylinder", "half_tube", "cube", "piston", "lobe", "rotor", "housing", "turbo", "turbo_wheel"];
+    const NAMES: [&str; 11] = ["cylinder", "half_tube", "cube", "piston", "lobe", "rotor", "housing", "turbo", "turbo_wheel", "supercharger", "supercharger_pulley"];
 
     fn load(name: &str) -> VoxelGrid {
         VoxelGrid::parse(&std::fs::read(format!("{MODELS}/{name}.vox")).unwrap()).unwrap()
@@ -302,7 +302,8 @@ mod tests {
     /// voxels é o centro do modelo, sem desvio para nenhum lado.
     #[test]
     fn the_turbo_parts_are_centered_on_their_axis() {
-        for name in ["turbo", "turbo_wheel"] {
+        // o supercharger só é simétrico de lado a lado: tem o duto de entrada em cima
+        for (name, vertical) in [("turbo", true), ("turbo_wheel", true), ("supercharger", false), ("supercharger_pulley", true)] {
             let g = load(name);
             let [sx, sy, sz] = g.size;
             for y in 0..sy {
@@ -317,7 +318,7 @@ mod tests {
                     }
                 }
                 if n > 0.0 {
-                    assert!((cx / n - sx as f32 / 2.0).abs() < 0.05 && (cz / n - sz as f32 / 2.0).abs() < 0.05, "{name}: layer {y} off center ({}, {})", cx / n, cz / n);
+                    assert!((cx / n - sx as f32 / 2.0).abs() < 0.05 && (!vertical || (cz / n - sz as f32 / 2.0).abs() < 0.05), "{name}: layer {y} off center ({}, {})", cx / n, cz / n);
                 }
             }
         }

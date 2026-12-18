@@ -181,6 +181,13 @@ impl AssemblyLineBuilder {
             };
             top_end.push(Box::new(super::stations::TurbochargerStation::new(scale, gap)));
         }
+        if specs.sc_kpa() > 0.0 {
+            let (scale, gap) = match specs {
+                Specs::Piston(p) => (p.bore, p.bore * 1.3),
+                Specs::Rotary(r) => (r.r * 0.75, 20.0),
+            };
+            top_end.push(Box::new(super::stations::SuperchargerStation::new(scale, gap)));
+        }
         let unit_count = self.unit_count.unwrap_or(self.slots.len());
         let axes: Vec<f64> = self.slots.iter().map(|s| s.angle_deg as f64 - 90.0).collect();
         let pins: Vec<usize> = self.slots.iter().map(|s| s.pin).collect();

@@ -57,6 +57,20 @@ pub struct Turbocharger {
     pub speed_rpm: f32,
 }
 
+/// Quantas vezes a polia do supercharger gira mais que o virabrequim (diâmetro da polia do virabrequim
+/// dividido pelo da polia do supercharger). Vale para o desenho e para a animação.
+pub const SUPERCHARGER_DRIVE_RATIO: f32 = 1.4;
+
+/// O supercharger: só visual (o efeito está em `ecu::performance`). A polia gira a `speed_rpm`, que a
+/// janela ajusta pelo RPM do motor (é movido por correia pelo virabrequim); `scale` e `gap` como no turbo.
+pub struct Supercharger {
+    pub scale: f32,
+    pub gap: f32,
+    /// Ângulo da polia, rad.
+    pub angle: f32,
+    pub speed_rpm: f32,
+}
+
 /// Gira em função de outro `Rotor`: `angle = source.angle * ratio + offset`.
 /// (Comando de válvulas = ratio 0.5 do virabrequim. Pode virar engrenagem, correia, etc.)
 pub struct Geared {

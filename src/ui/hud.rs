@@ -96,7 +96,8 @@ fn specs(d: &mut RaylibDrawHandle, area: Rectangle, line: &AssemblyLine, revs: &
             ("compression".into(), format!("{:.1} : 1", p.compression)),
             ("chamber".into(), format!("{:.1} cc", p.clearance_volume() / 1000.0)),
             ("piston speed".into(), format!("{:.1} m/s", p.mean_piston_speed(revs.rpm()))),
-            ("turbo".into(), turbo_text(p.boost_kpa)),
+            ("turbo".into(), charger_text(p.boost_kpa)),
+            ("supercharger".into(), charger_text(p.sc_kpa)),
         ],
         Specs::Rotary(r) => vec![
             ("geometric".into(), format!("{:.0} cc", r.displacement_cc())),
@@ -106,7 +107,8 @@ fn specs(d: &mut RaylibDrawHandle, area: Rectangle, line: &AssemblyLine, revs: &
             ("R / e".into(), format!("{:.2}", r.k_ratio())),
             ("compression".into(), format!("{:.1} : 1", r.compression)),
             ("chamber".into(), format!("{:.1} cc", r.clearance_volume() / 1000.0)),
-            ("turbo".into(), turbo_text(r.boost_kpa)),
+            ("turbo".into(), charger_text(r.boost_kpa)),
+            ("supercharger".into(), charger_text(r.sc_kpa)),
         ],
     };
     let (x, y, w) = (area.x as i32, area.y as i32, area.width as i32);
@@ -130,7 +132,7 @@ fn performance(d: &mut RaylibDrawHandle, area: Rectangle, line: &AssemblyLine, r
     d.draw_text(&thr, x + w - 14 - d.measure_text(&thr, 14), y + 10, 14, Color::LIGHTGRAY);
 
     let bsfc = now.bsfc_g_kwh().map_or("-".to_string(), |b| format!("{b:.0} g/kWh"));
-    let rows = [
+    let mut rows = vec![
         ("torque", format!("{:.0} Nm", now.torque_nm), GOLD),
         ("power", format!("{:.0} hp  {:.0} kW", now.power_hp(), now.power_kw), TEAL),
         ("BMEP", format!("{:.1} bar", now.bmep_kpa / 100.0), Color::WHITE),
@@ -140,6 +142,9 @@ fn performance(d: &mut RaylibDrawHandle, area: Rectangle, line: &AssemblyLine, r
         ("lambda", format!("{:.2}", now.lambda), Color::WHITE),
         ("BSFC", bsfc, Color::WHITE),
     ];
+    if specs.sc_kpa() > 0.0 {
+        rows.push(("blower drag", format!("{:.1} kW", now.sc_power_kw), RED));
+    }
     let col = 214.min(w / 2);
     for (i, (label, value, color)) in rows.iter().enumerate() {
         let ly = y + 38 + 15 * i as i32;
@@ -174,6 +179,6 @@ fn curves(d: &mut RaylibDrawHandle, g: Rectangle, specs: &Specs, throttle: &Thro
     d.draw_text(&format!("peak power {:.0} hp @ {:.0}", pw.power_hp(), pw.rpm), tx, ty + 14, 12, TEAL);
 }
 
-fn turbo_text(boost_kpa: f32) -> String {
+fn charger_text(boost_kpa: f32) -> String {
     if boost_kpa > 0.0 { format!("{:.1} bar", boost_kpa / 100.0) } else { "none".into() }
 }

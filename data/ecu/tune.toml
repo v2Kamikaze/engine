@@ -27,6 +27,12 @@ backpressure_ratio = 1.2
 knock_slope = 0.012
 knock_floor = 0.6
 
+# Supercharger: movido pelo virabrequim, então sopra desde a marcha lenta, sem atraso; em troca, a
+# potência que o compressor gasta sai do eixo. Com a borboleta fechando, o ar passa por um desvio.
+[supercharger]
+isentropic_efficiency = 0.60
+drive_efficiency = 0.95
+
 # Motores de pistão (4 tempos: um ciclo a cada 2 voltas).
 [piston]
 ve_peak = 0.90
@@ -67,6 +73,8 @@ friction_c = 1.0
 "turbo.backpressure_ratio" = "model: contrapressão do escape por unidade de pressão do turbo"
 "turbo.knock_slope" = "model: perda de rendimento por detonação por unidade de CR*(PR-1)"
 "turbo.knock_floor" = "model: menor fração do rendimento que a detonação deixa"
+"supercharger.isentropic_efficiency" = "model: rendimento isentrópico do supercharger (tipo Roots ou parafuso)"
+"supercharger.drive_efficiency" = "model: rendimento da transmissão do supercharger (correia e polias)"
 "piston.ve_peak" = "model: eficiência volumétrica máxima de um aspirado; uma fonte secundária deu 80 a 90%"
 "piston.ve_peak_rpm" = "model: rotação do pico de eficiência volumétrica"
 "piston.ve_droop" = "model: queda quadrática da eficiência volumétrica por (krpm)^2 de distância do pico"

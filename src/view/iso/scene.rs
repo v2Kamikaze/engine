@@ -22,6 +22,9 @@ const SPRING: Color = Color::new(176, 182, 182, 255);
 const TUBE_INNER: f32 = 0.85;
 /// Distância entre as nervuras do cárter.
 const RIB_SPACING: f32 = 45.0;
+/// Os coletores ficam a esta distância do centro, por unidade de posição da válvula, e passam das pontas do cabeçote.
+const MANIFOLD_SPREAD: f32 = 3.4;
+const MANIFOLD_OVERHANG: f32 = 24.0;
 /// Só uma em cada tantas partículas de gás é desenhada (cada uma é um cubo): o gás ainda se vê, mas
 /// são milhares por quadro.
 const GAS_STRIDE: u32 = 4;
@@ -42,9 +45,39 @@ fn cyl_of(world: &World, e: Entity) -> Option<Cyl> {
 /// Os pontos que delimitam o motor, para enquadrar a câmera.
 pub fn bounds(world: &World) -> impl Iterator<Item = Vector3> {
     let mut points = engine_points(world);
-    let turbo = super::turbo::bounds(world, &points);
-    points.extend(turbo);
+    let extra: Vec<Vector3> = super::turbo::bounds(world, &points).into_iter().chain(super::supercharger::bounds(world, &points)).collect();
+    points.extend(extra);
     points.into_iter()
+}
+
+/// As pontas dos coletores na frente do motor, onde os tubos do turbo e do supercharger se ligam.
+pub struct Ends {
+    pub exhaust: Vec<Vector3>,
+    pub intake: Vec<Vector3>,
+    /// A altura (mundo 3D) do topo das tampas de válvulas: os tubos passam acima dela.
+    pub top: f32,
+}
+
+/// Escape (cobre) e admissão de cada bancada de cabeçote; no rotativo, os canais de cada rotor.
+pub fn manifold_ends(world: &World) -> Ends {
+    let heads: HashSet<Entity> = world.query::<&Head>().iter().map(|h| h.cylinder).collect();
+    let kinds: HashMap<(Entity, u32), ValveKind> = world.query::<&Valve>().iter().map(|v| ((v.cylinder, v.x.to_bits()), v.kind)).collect();
+    let (banks, _) = banks_and_shafts(world, &heads, &kinds);
+    let mut ends = Ends { exhaust: Vec::new(), intake: Vec::new(), top: f32::MIN };
+    for b in banks.values() {
+        let z = b.zmax + b.half_w + MANIFOLD_OVERHANG;
+        ends.exhaust.push(at(&b.f, b.exhaust_x * MANIFOLD_SPREAD, b.deck + 12.0, z));
+        ends.intake.push(at(&b.f, b.intake_x * MANIFOLD_SPREAD, b.deck + 12.0, z));
+        // o topo da tampa de válvulas (os cantos de cima da moldura)
+        let cover = b.center_h + b.reach + 10.0;
+        for side in [-b.half_w, b.half_w] {
+            ends.top = ends.top.max(at(&b.f, side, cover, z).y);
+        }
+    }
+    let (intake, exhaust) = super::rotary::port_ends(world);
+    ends.intake.extend(intake);
+    ends.exhaust.extend(exhaust);
+    ends
 }
 
 /// Os pontos do motor sem o turbo, que se posiciona em volta deles.
@@ -84,7 +117,10 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
     }
 
     super::rotary::draw(world, p);
-    super::turbo::draw(world, p, &engine_points(world));
+    let engine = engine_points(world);
+    super::turbo::draw(world, p, &engine);
+    super::supercharger::draw(world, p, &engine);
+    super::plumbing::draw(world, p, &engine, &manifold_ends(world));
     cylinders(world, p, &walls);
     pistons_and_rods(world, p);
     heads_and_valves(world, p, &heads, &kinds);
@@ -155,12 +191,8 @@ struct Shaft {
     kind: ValveKind,
 }
 
-fn heads_and_valves<D: RaylibDraw3D>(
-    world: &World,
-    p: &mut Painter<D>,
-    heads: &HashSet<Entity>,
-    kinds: &HashMap<(Entity, u32), ValveKind>,
-) {
+/// Agrupa as cames em bancadas de cabeçote e em eixos de comando.
+fn banks_and_shafts(world: &World, heads: &HashSet<Entity>, kinds: &HashMap<(Entity, u32), ValveKind>) -> (HashMap<Entity, Bank>, HashMap<(Entity, u32), Shaft>) {
     let mut banks: HashMap<Entity, Bank> = HashMap::new();
     let mut shafts: HashMap<(Entity, u32), Shaft> = HashMap::new();
     for lobe in world.query::<&CamLobe>().iter() {
@@ -196,6 +228,16 @@ fn heads_and_valves<D: RaylibDraw3D>(
         s.zmin = s.zmin.min(cy.z);
         s.zmax = s.zmax.max(cy.z);
     }
+    (banks, shafts)
+}
+
+fn heads_and_valves<D: RaylibDraw3D>(
+    world: &World,
+    p: &mut Painter<D>,
+    heads: &HashSet<Entity>,
+    kinds: &HashMap<(Entity, u32), ValveKind>,
+) {
+    let (banks, shafts) = banks_and_shafts(world, heads, kinds);
     for b in banks.values() {
         bank(p, b);
     }
@@ -277,7 +319,7 @@ fn bank<D: RaylibDraw3D>(p: &mut Painter<D>, b: &Bank) {
     }
     // dutos e coletores: escape (cobre) e admissão
     for (x, color) in [(b.exhaust_x, COPPER), (b.intake_x, INTAKE_PIPE)] {
-        p.axle(Part::Cylinder, f.p(x * 3.4, b.deck + 12.0), (z0 - 24.0, z1 + 24.0), 22.0, color);
+        p.axle(Part::Cylinder, f.p(x * MANIFOLD_SPREAD, b.deck + 12.0), (z0 - MANIFOLD_OVERHANG, z1 + MANIFOLD_OVERHANG), 22.0, color);
     }
 }
 

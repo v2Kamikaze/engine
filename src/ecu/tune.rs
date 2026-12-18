@@ -53,10 +53,20 @@ pub struct Turbo {
     pub knock_floor: f32,
 }
 
+/// O supercharger: compressor movido pelo virabrequim (sem atraso, mas custa potência do eixo).
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Supercharger {
+    /// Rendimento isentrópico do compressor (0 a 1).
+    pub isentropic_efficiency: f32,
+    /// Fração da potência tirada do eixo que chega ao compressor (correia e engrenagens).
+    pub drive_efficiency: f32,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Tune {
     pub shared: Shared,
     pub turbo: Turbo,
+    pub supercharger: Supercharger,
     pub piston: Kind,
     pub rotary: Kind,
 }

@@ -14,7 +14,9 @@ use super::Layout;
 use crate::assembly::{AssemblyLine, EngineConfig, ParamSpec, Registry};
 use raylib::prelude::*;
 
-const PARAM_ROW: i32 = 48;
+const PARAM_ROW: i32 = 44;
+/// Distância entre os botões de tipo de motor.
+const DESIGN_ROW: i32 = 32;
 
 /// Estado da interface do configurador (o motor escolhido fica com quem o usa).
 #[derive(Default)]
@@ -24,12 +26,12 @@ pub struct Configurator {
 }
 
 fn design_button(p: Rectangle, i: usize) -> Rectangle {
-    rect(p.x as i32 + 14, p.y as i32 + 40 + 36 * i as i32, p.width as i32 - 28, 30)
+    rect(p.x as i32 + 14, p.y as i32 + 40 + DESIGN_ROW * i as i32, p.width as i32 - 28, 28)
 }
 
 /// `y` do primeiro parâmetro: abaixo dos botões de tipo e da descrição (reservada).
 fn params_top(p: Rectangle, design_count: usize) -> i32 {
-    p.y as i32 + 40 + 36 * design_count as i32 + 56
+    p.y as i32 + 40 + DESIGN_ROW * design_count as i32 + 56
 }
 
 fn param_y(p: Rectangle, design_count: usize, i: usize) -> i32 {
@@ -37,11 +39,11 @@ fn param_y(p: Rectangle, design_count: usize, i: usize) -> i32 {
 }
 
 fn minus(p: Rectangle, design_count: usize, i: usize) -> Rectangle {
-    rect(p.x as i32 + 14, param_y(p, design_count, i) + 16, 44, 30)
+    rect(p.x as i32 + 14, param_y(p, design_count, i) + 14, 44, 28)
 }
 
 fn plus(p: Rectangle, design_count: usize, i: usize) -> Rectangle {
-    rect(p.x as i32 + p.width as i32 - 14 - 44, param_y(p, design_count, i) + 16, 44, 30)
+    rect(p.x as i32 + p.width as i32 - 14 - 44, param_y(p, design_count, i) + 14, 44, 28)
 }
 
 impl Configurator {
@@ -112,7 +114,7 @@ impl Configurator {
             button(d, design_button(p, i), design.label(), design.id() == config.design, true);
         }
         let design = registry.get(config.design).expect("design do registro");
-        wrapped(d, design.describe(), x + 14, p.y as i32 + 40 + 36 * n as i32 + 4, inner, 13, Color::GRAY);
+        wrapped(d, design.describe(), x + 14, p.y as i32 + 40 + DESIGN_ROW * n as i32 + 4, inner, 13, Color::GRAY);
 
         for (i, spec) in design.params().iter().enumerate() {
             self.param_row(d, p, n, i, spec, config.params.get(spec.key));
@@ -146,7 +148,7 @@ impl Configurator {
         button(d, plus(p, designs, i), "+", false, spec.next(value, true).is_some());
         let text = spec.text(value);
         let tw = d.measure_text(&text, 24);
-        d.draw_text(&text, x + w / 2 - tw / 2, y + 19, 24, Color::WHITE);
+        d.draw_text(&text, x + w / 2 - tw / 2, y + 16, 24, Color::WHITE);
     }
 }
 

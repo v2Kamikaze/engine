@@ -8,6 +8,7 @@ mod eccentric_shaft;
 mod head;
 mod pistons;
 mod rotors;
+mod supercharger;
 mod turbocharger;
 
 pub use blocks::BlocksStation;
@@ -17,4 +18,5 @@ pub use eccentric_shaft::EccentricShaftStation;
 pub use head::HeadStation;
 pub use pistons::PistonsStation;
 pub use rotors::RotorsStation;
+pub use supercharger::SuperchargerStation;
 pub use turbocharger::TurbochargerStation;

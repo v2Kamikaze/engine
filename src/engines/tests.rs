@@ -229,3 +229,29 @@ fn only_a_turbo_engine_gets_a_turbocharger() {
         }
     }
 }
+
+/// O supercharger é um parâmetro de todos os motores, em bar, e o padrão é sem ele.
+#[test]
+fn every_engine_takes_a_supercharger() {
+    use crate::ecs::Supercharger;
+    let reg = registry();
+    for design in reg.designs() {
+        let mut config = reg.default_config(design.id()).unwrap();
+        assert_eq!(design.build(&config.params).unwrap().specs().sc_kpa(), 0.0, "{}", design.id());
+        config.params.set("supercharger", 6);
+        let line = design.build(&config.params).unwrap();
+        assert!((line.specs().sc_kpa() - 60.0).abs() < 1e-3, "{}", design.id());
+        // o turbo é independente: os dois podem estar juntos
+        config.params.set("boost", 8);
+        let both = design.build(&config.params).unwrap();
+        assert!((both.specs().sc_kpa() - 60.0).abs() < 1e-3 && (both.specs().boost_kpa() - 80.0).abs() < 1e-3, "{}", design.id());
+        let mut world = hecs::World::new();
+        let engine = both.assemble(&mut world, raylib::prelude::Vector2::zero(), 200.0).unwrap();
+        assert_eq!(world.query::<&Supercharger>().iter().count(), 1, "{}", design.id());
+        assert_eq!(world.query::<&crate::ecs::Turbocharger>().iter().count(), 1, "{}", design.id());
+        crate::assembly::despawn_engine(&mut world, engine);
+        assert_eq!(world.query::<&Supercharger>().iter().count(), 0, "{}: the supercharger outlives the engine", design.id());
+        config.params.set("supercharger", 11);
+        assert!(design.build(&config.params).is_err(), "{}: 1.1 bar accepted", design.id());
+    }
+}

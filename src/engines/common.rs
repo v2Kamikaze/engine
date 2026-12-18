@@ -34,38 +34,43 @@ pub const fn cylinders_param(values: &'static [i32], default: i32) -> ParamSpec 
 /// Pressão do turbo, em bar acima da atmosfera (0,0 = aspirado, sem turbo). Vale para todos os motores.
 pub const TURBO_BOOST: ParamSpec = ParamSpec { key: "boost", label: "turbo boost", unit: "bar", domain: Domain::Range { min: 0, max: 20, step: 1 }, default: 0, scale: 10 };
 
-/// O valor do parâmetro de turbo em kPa (1 bar = 100 kPa).
+/// Pressão do supercharger, em bar sobre a que ele recebe (0,0 = sem supercharger). Vale para todos os motores.
+pub const SUPERCHARGER: ParamSpec = ParamSpec { key: "supercharger", label: "supercharger", unit: "bar", domain: Domain::Range { min: 0, max: 10, step: 1 }, default: 0, scale: 10 };
+
+/// O valor do parâmetro de turbo ou de supercharger em kPa (1 bar = 100 kPa).
 pub fn boost_kpa(spec: &ParamSpec, value: i32) -> f32 {
     spec.real(value) * 100.0
 }
 
 /// Medidas do pistão: diâmetro, curso, biela e relação de compressão. Os padrões são os da
 /// `Geometry::standard()`; os limites mantêm os blocos dentro do espaçamento entre moentes.
-pub fn geometry_params() -> [ParamSpec; 5] {
+pub fn geometry_params() -> [ParamSpec; 6] {
     [
         ParamSpec { key: "bore", label: "bore", unit: "mm", domain: Domain::Range { min: 64, max: 86, step: 2 }, default: 78, scale: 1 },
         ParamSpec { key: "stroke", label: "stroke", unit: "mm", domain: Domain::Range { min: 60, max: 90, step: 2 }, default: 76, scale: 1 },
         ParamSpec { key: "rod", label: "rod length", unit: "mm", domain: Domain::Range { min: 100, max: 180, step: 2 }, default: 130, scale: 1 },
         ParamSpec { key: "compression", label: "compression", unit: ":1", domain: Domain::Range { min: 80, max: 140, step: 5 }, default: 100, scale: 10 },
         TURBO_BOOST,
+        SUPERCHARGER,
     ]
 }
 
 /// Todos os parâmetros de um motor alternativo: cilindros e as medidas do pistão.
 pub fn reciprocating_params(cylinders: ParamSpec) -> Vec<ParamSpec> {
-    let [bore, stroke, rod, compression, boost] = geometry_params();
-    vec![cylinders, bore, stroke, rod, compression, boost]
+    let [bore, stroke, rod, compression, boost, supercharger] = geometry_params();
+    vec![cylinders, bore, stroke, rod, compression, boost, supercharger]
 }
 
 /// Lê as medidas de `params` sobre a geometria padrão.
 fn geometry_from(params: &Params) -> Geometry {
-    let [_, _, _, compression, boost] = geometry_params();
+    let [_, _, _, compression, boost, supercharger] = geometry_params();
     Geometry::standard()
         .with_bore(params.get("bore") as f32)
         .with_stroke(params.get("stroke") as f32)
         .with_rod(params.get("rod") as f32)
         .with_compression(compression.real(params.get("compression")))
         .with_boost(boost_kpa(&boost, params.get("boost")))
+        .with_supercharger(boost_kpa(&supercharger, params.get("supercharger")))
 }
 
 /// Valida os parâmetros de geometria. `design` só aparece na mensagem.

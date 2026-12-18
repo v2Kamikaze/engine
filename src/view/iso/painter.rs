@@ -31,7 +31,28 @@ pub fn axis_rot(f: &Frame) -> Mat4 {
     aim(Vector2::new(f.u.x, -f.u.y))
 }
 
+/// Giro que leva o +y do modelo para a direção `d` no espaço (para peças compridas em qualquer sentido):
+/// primeiro inclina em torno de x para a componente z, depois gira em torno de z para o plano xy.
+pub fn aim3(d: Vector3) -> Mat4 {
+    let len = d.length();
+    if len < 1e-6 {
+        return Mat4::IDENTITY;
+    }
+    let tilt = (d.z / len).clamp(-1.0, 1.0).asin();
+    let turn = if d.x.abs() + d.y.abs() < 1e-6 { 0.0 } else { (-d.x).atan2(d.y) };
+    Mat4::rot_x(tilt).then(Mat4::rot_z(turn))
+}
+
 impl<D: RaylibDraw3D> Painter<'_, D> {
+    /// Tubo redondo de `a` a `b`, em qualquer direção.
+    pub fn pipe(&mut self, a: Vector3, b: Vector3, diameter: f32, tint: Color) {
+        let length = (b - a).length();
+        if length < 1e-3 {
+            return;
+        }
+        self.part(Part::Cylinder, (a + b) * 0.5, aim3(b - a), Vector3::new(diameter, length, diameter), tint);
+    }
+
     pub fn part(&mut self, part: Part, center: Vector3, rot: Mat4, size: Vector3, tint: Color) {
         self.assets.draw(self.d, part, center, rot, size, tint);
     }
@@ -72,5 +93,22 @@ impl<D: RaylibDraw3D> Painter<'_, D> {
         let center = to3d(c, (z0 + z1) * 0.5);
         // -90°: o +y local vira -z e o +z local (a abertura do meio tubo) vira +y, para cima
         self.part(part, center, Mat4::rot_x(-std::f32::consts::FRAC_PI_2), Vector3::new(diameter, (z1 - z0).abs(), diameter), tint);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// O +y do modelo vai parar na direção pedida, para qualquer direção.
+    #[test]
+    fn aim3_points_the_model_axis_along_the_direction() {
+        for d in [(0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 0.0, -1.0), (1.0, 2.0, 3.0), (-3.0, 1.0, -2.0), (0.5, -4.0, 1.0)] {
+            let d = Vector3::new(d.0, d.1, d.2);
+            let m = aim3(d).to_raylib();
+            let out = Vector3::new(m.m4, m.m5, m.m6); // a imagem de (0, 1, 0)
+            let want = d.normalize();
+            assert!((out - want).length() < 1e-5, "{d:?}: {out:?} vs {want:?}");
+        }
     }
 }

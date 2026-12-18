@@ -109,6 +109,40 @@ def turbo_wheel():
     return m
 
 
+def supercharger():
+    """Supercharger tipo Roots, 36 x 28 x 32, eixo no z do voxel e simétrico em x. A frente (onde entra a polia) fica
+    em z = 0: placa clara com o cárter dos dois rotores (cor 2, dois furos redondos que se cruzam em oito) e, no
+    fundo, a placa traseira. Duto de entrada em cima e de saída nas laterais (cor 1)."""
+    m = Model(36, 28, 32)
+    # placas da frente e de trás
+    m.box(4, 3, 0, 32, 25, 2, 3)
+    m.box(4, 3, 30, 32, 25, 32, 3)
+    # cárter: dois rotores lado a lado, raio 10 (o "8" do Roots)
+    m.cylinder_z(12, 14, 10.5, 2, 30, 2)
+    m.cylinder_z(24, 14, 10.5, 2, 30, 2)
+    m.box(12, 5, 2, 24, 23, 30, 2)
+    # duto de entrada em cima e dutos de saída nas laterais (o do lado do motor é o que se usa)
+    m.box(8, 24, 6, 28, 28, 26, 1)
+    m.box(0, 10, 6, 4, 18, 26, 1)
+    m.box(32, 10, 6, 36, 18, 26, 1)
+    return m
+
+
+def supercharger_pulley():
+    """Polia do supercharger, 14 x 14 x 4: aro de raio 6,5, quatro raios e cubo de raio 2. Gira em z."""
+    m = Model(14, 14, 4)
+    c = 7
+    m.cylinder_z(c, c, 6.8, 0, 4, 3, inner=5.0)
+    m.cylinder_z(c, c, 2.2, 0, 4, 2)
+    for k in range(-6, 6):
+        for z in range(0, 4):
+            m.set(c + k, c, z, 1)
+            m.set(c + k, c - 1, z, 1)
+            m.set(c, c + k, z, 1)
+            m.set(c - 1, c + k, z, 1)
+    return m
+
+
 # ---- rotativo: mesmas fórmulas de src/ecs/wankel.rs (13B: R 105, e 15, flecha 16) ----
 R, E, SAGITTA = 105.0, 15.0, 16.0
 UNIT = 3.0  # unidades do mundo por voxel nos modelos do rotativo
@@ -201,6 +235,6 @@ def housing():
 
 
 os.makedirs(OUT, exist_ok=True)
-for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe), ("rotor", rotor), ("housing", housing), ("turbo", turbo), ("turbo_wheel", turbo_wheel)]:
+for name, make in [("cylinder", cylinder), ("half_tube", half_tube), ("cube", cube), ("piston", piston), ("lobe", lobe), ("rotor", rotor), ("housing", housing), ("turbo", turbo), ("turbo_wheel", turbo_wheel), ("supercharger", supercharger), ("supercharger_pulley", supercharger_pulley)]:
     make().save(os.path.join(OUT, name + ".vox"), PALETTE)
 print("ok")

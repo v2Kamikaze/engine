@@ -20,7 +20,7 @@ const TITLE_H: f32 = 84.0;
 const TIMELINE_MAX_W: f32 = 510.0;
 const TIMELINE_H: f32 = 70.0;
 const PERF_MAX_W: f32 = 560.0;
-const PERF_H: f32 = 168.0;
+const PERF_H: f32 = 184.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {

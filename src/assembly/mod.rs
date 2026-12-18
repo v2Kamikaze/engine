@@ -39,4 +39,4 @@ pub use line::{AssemblyLine, AssemblyLineBuilder};
 pub use registry::Registry;
 pub use slot::CylinderSlot;
 pub use station::{Product, Station};
-pub use stations::{BlocksStation, CrankshaftStation, CylindersStation, EccentricShaftStation, HeadStation, PistonsStation, RotorsStation, TurbochargerStation};
+pub use stations::{BlocksStation, CrankshaftStation, CylindersStation, EccentricShaftStation, HeadStation, PistonsStation, RotorsStation, SuperchargerStation, TurbochargerStation};
