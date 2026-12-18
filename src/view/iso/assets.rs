@@ -2,8 +2,20 @@ use super::{matrix::Mat4, voxel_mesh::VoxelGrid};
 use raylib::prelude::*;
 use std::mem::ManuallyDrop;
 
+// Na web os assets são empacotados com o programa e ficam em `assets/` (veja `web/build.sh`).
+#[cfg(not(target_os = "emscripten"))]
 const MODELS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/models");
+#[cfg(not(target_os = "emscripten"))]
 const SHADERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/shaders");
+#[cfg(target_os = "emscripten")]
+const MODELS: &str = "assets/models";
+#[cfg(target_os = "emscripten")]
+const SHADERS: &str = "assets/shaders";
+/// Os shaders da web são GLSL ES 1.00 (WebGL 1), sem instanciamento.
+#[cfg(not(target_os = "emscripten"))]
+const SHADER_SUFFIX: &str = "";
+#[cfg(target_os = "emscripten")]
+const SHADER_SUFFIX: &str = "_es";
 
 /// As peças de voxel. O eixo comprido de cada uma é o y local; o resto é a largura (x) e a
 /// profundidade (z). O tamanho final vem de quem desenha: o modelo é esticado até lá.
@@ -73,8 +85,8 @@ const OUTLINE_PIXELS: f32 = 2.2;
 
 impl Assets {
     pub fn load(rl: &mut RaylibHandle, thread: &RaylibThread) -> Result<Self, String> {
-        let shader = rl.load_shader(thread, Some(&format!("{SHADERS}/lit.vs")), Some(&format!("{SHADERS}/lit.fs")));
-        let mut outline_shader = rl.load_shader(thread, Some(&format!("{SHADERS}/outline.vs")), Some(&format!("{SHADERS}/outline.fs")));
+        let shader = rl.load_shader(thread, Some(&format!("{SHADERS}/lit{SHADER_SUFFIX}.vs")), Some(&format!("{SHADERS}/lit{SHADER_SUFFIX}.fs")));
+        let mut outline_shader = rl.load_shader(thread, Some(&format!("{SHADERS}/outline{SHADER_SUFFIX}.vs")), Some(&format!("{SHADERS}/outline{SHADER_SUFFIX}.fs")));
         let (screen_loc, thickness_loc, bias_loc) = (outline_shader.get_shader_location("screen"), outline_shader.get_shader_location("thickness"), outline_shader.get_shader_location("bias"));
         outline_shader.set_shader_value(bias_loc, OUTLINE_BIAS);
         outline_shader.set_shader_value(thickness_loc, OUTLINE_PIXELS);
@@ -115,6 +127,7 @@ impl Assets {
 
     /// Desenha a fila do quadro, uma chamada instanciada por tipo de peça (e mais uma para o contorno): só as
     /// faces de trás, empurradas para fora, e depois a peça normal por cima.
+    #[cfg(not(target_os = "emscripten"))]
     pub fn flush(&mut self, _d: &mut impl RaylibDraw3D) {
         for l in &mut self.parts {
             if l.batch.is_empty() {
@@ -128,6 +141,26 @@ impl Assets {
                 raylib::ffi::DrawMeshInstanced(*l.model.meshes, *l.model.materials, l.batch.as_ptr(), n);
             }
             l.batch.clear();
+        }
+    }
+}
+
+/// Na web (WebGL 1) o desenho não é instanciado: uma chamada por instância, com a cor no material.
+#[cfg(target_os = "emscripten")]
+impl Assets {
+    pub fn flush(&mut self, _d: &mut impl RaylibDraw3D) {
+        for l in &mut self.parts {
+            for m in l.batch.drain(..) {
+                let tint = raylib::ffi::Color { r: (m.m3 * 255.0 + 0.5) as u8, g: (m.m7 * 255.0 + 0.5) as u8, b: (m.m11 * 255.0 + 0.5) as u8, a: 255 };
+                let plain = Matrix { m3: 0.0, m7: 0.0, m11: 0.0, ..m };
+                unsafe {
+                    raylib::ffi::rlSetCullFace(raylib::ffi::rlCullMode::RL_CULL_FACE_FRONT as i32);
+                    raylib::ffi::DrawMesh(*l.outline.meshes, *l.outline.materials, plain);
+                    raylib::ffi::rlSetCullFace(raylib::ffi::rlCullMode::RL_CULL_FACE_BACK as i32);
+                    (*(*l.model.materials).maps).color = tint;
+                    raylib::ffi::DrawMesh(*l.model.meshes, *l.model.materials, plain);
+                }
+            }
         }
     }
 }
