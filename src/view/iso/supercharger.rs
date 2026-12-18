@@ -9,7 +9,7 @@ use super::{
     painter::{to3d, Painter},
     turbo::extent,
 };
-use crate::ecs::{Cylinder, Position, Spin, Supercharger, SUPERCHARGER_DRIVE_RATIO};
+use crate::ecs::{Cylinder, Position, Rotor, Spin, Supercharger, SUPERCHARGER_DRIVE_RATIO};
 use hecs::World;
 use raylib::prelude::*;
 use std::f32::consts::FRAC_PI_2;
@@ -91,7 +91,9 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, base: &[Vector3]
         let (r_sc, r_crank) = radii(u);
         let crank_plane = Vector2::new(l.crank.x, -l.crank.y);
         p.axle(Part::Cylinder, crank_plane, (l.front_z - 2.0, l.crank.z + PULLEY_SIZE.1 * u), 30.0, SHAFT);
-        p.axle(Part::Cylinder, crank_plane, (l.crank.z - 0.5 * PULLEY_SIZE.1 * u, l.crank.z + 0.5 * PULLEY_SIZE.1 * u), r_crank * 2.0, CRANK_PULLEY);
+        // a polia do virabrequim é a mesma peça (com raios) girando com o virabrequim: um disco liso não mostraria o giro
+        let crank_angle = world.query::<(&Rotor, &Spin)>().iter().next().map_or(0.0, |(r, _)| (r.angle % std::f64::consts::TAU) as f32);
+        p.part(Part::SuperchargerPulley, l.crank, Mat4::rot_y(crank_angle).then(lay), Vector3::new(r_crank * 2.0, PULLEY_SIZE.1 * u, r_crank * 2.0), CRANK_PULLEY);
 
         // a correia: as duas tangentes externas entre as polias
         let d = Vector3::new(pulley.x - l.crank.x, pulley.y - l.crank.y, 0.0);
