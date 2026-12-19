@@ -15,7 +15,12 @@ pub struct CylinderSlot {
 
 impl CylinderSlot {
     pub fn new(pin: usize, bank: usize, angle_deg: f32) -> Self {
-        Self { pin, bank, angle_deg, z_offset: 0.0 }
+        Self {
+            pin,
+            bank,
+            angle_deg,
+            z_offset: 0.0,
+        }
     }
 
     pub fn with_z_offset(mut self, z_offset: f32) -> Self {

@@ -9,12 +9,10 @@
 //! dividir. Por isso o V2 e o V6 a 90° disparam de forma irregular (270°/450° e 90°/150°), como os
 //! motores reais descritos nas fontes.
 
-
 mod builder;
 mod design;
 #[cfg(test)]
 mod tests;
-
 
 pub use builder::v_engine;
 pub use design::VEngine;

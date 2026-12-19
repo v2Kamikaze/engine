@@ -2,7 +2,8 @@
 
 use crate::{
     assembly::{
-        AssemblyLineBuilder, BlocksStation, BuildError, CrankshaftStation, CylindersStation, Domain, ParamSpec, Params, PistonsStation,
+        AssemblyLineBuilder, BlocksStation, BuildError, CrankshaftStation, CylindersStation,
+        Domain, ParamSpec, Params, PistonsStation,
     },
     data::EngineTable,
     ecu::firing::FiringSpec,
@@ -28,14 +29,43 @@ pub trait Reciprocating {
 
 /// Número de cilindros: só as contagens que existiram (`values`, em ordem crescente).
 pub const fn cylinders_param(values: &'static [i32], default: i32) -> ParamSpec {
-    ParamSpec { key: "cylinders", label: "cylinders", unit: "", domain: Domain::Values(values), default, scale: 1 }
+    ParamSpec {
+        key: "cylinders",
+        label: "cylinders",
+        unit: "",
+        domain: Domain::Values(values),
+        default,
+        scale: 1,
+    }
 }
 
 /// Pressão do turbo, em bar acima da atmosfera (0,0 = aspirado, sem turbo). Vale para todos os motores.
-pub const TURBO_BOOST: ParamSpec = ParamSpec { key: "boost", label: "turbo boost", unit: "bar", domain: Domain::Range { min: 0, max: 20, step: 1 }, default: 0, scale: 10 };
+pub const TURBO_BOOST: ParamSpec = ParamSpec {
+    key: "boost",
+    label: "turbo boost",
+    unit: "bar",
+    domain: Domain::Range {
+        min: 0,
+        max: 20,
+        step: 1,
+    },
+    default: 0,
+    scale: 10,
+};
 
 /// Pressão do supercharger, em bar sobre a que ele recebe (0,0 = sem supercharger). Vale para todos os motores.
-pub const SUPERCHARGER: ParamSpec = ParamSpec { key: "supercharger", label: "supercharger", unit: "bar", domain: Domain::Range { min: 0, max: 10, step: 1 }, default: 0, scale: 10 };
+pub const SUPERCHARGER: ParamSpec = ParamSpec {
+    key: "supercharger",
+    label: "supercharger",
+    unit: "bar",
+    domain: Domain::Range {
+        min: 0,
+        max: 10,
+        step: 1,
+    },
+    default: 0,
+    scale: 10,
+};
 
 /// O valor do parâmetro de turbo ou de supercharger em kPa (1 bar = 100 kPa).
 pub fn boost_kpa(spec: &ParamSpec, value: i32) -> f32 {
@@ -46,10 +76,54 @@ pub fn boost_kpa(spec: &ParamSpec, value: i32) -> f32 {
 /// `Geometry::standard()`; os limites mantêm os blocos dentro do espaçamento entre moentes.
 pub fn geometry_params() -> [ParamSpec; 6] {
     [
-        ParamSpec { key: "bore", label: "bore", unit: "mm", domain: Domain::Range { min: 64, max: 86, step: 2 }, default: 78, scale: 1 },
-        ParamSpec { key: "stroke", label: "stroke", unit: "mm", domain: Domain::Range { min: 60, max: 90, step: 2 }, default: 76, scale: 1 },
-        ParamSpec { key: "rod", label: "rod length", unit: "mm", domain: Domain::Range { min: 100, max: 180, step: 2 }, default: 130, scale: 1 },
-        ParamSpec { key: "compression", label: "compression", unit: ":1", domain: Domain::Range { min: 80, max: 140, step: 5 }, default: 100, scale: 10 },
+        ParamSpec {
+            key: "bore",
+            label: "bore",
+            unit: "mm",
+            domain: Domain::Range {
+                min: 64,
+                max: 86,
+                step: 2,
+            },
+            default: 78,
+            scale: 1,
+        },
+        ParamSpec {
+            key: "stroke",
+            label: "stroke",
+            unit: "mm",
+            domain: Domain::Range {
+                min: 60,
+                max: 90,
+                step: 2,
+            },
+            default: 76,
+            scale: 1,
+        },
+        ParamSpec {
+            key: "rod",
+            label: "rod length",
+            unit: "mm",
+            domain: Domain::Range {
+                min: 100,
+                max: 180,
+                step: 2,
+            },
+            default: 130,
+            scale: 1,
+        },
+        ParamSpec {
+            key: "compression",
+            label: "compression",
+            unit: ":1",
+            domain: Domain::Range {
+                min: 80,
+                max: 140,
+                step: 5,
+            },
+            default: 100,
+            scale: 10,
+        },
         TURBO_BOOST,
         SUPERCHARGER,
     ]
@@ -58,7 +132,15 @@ pub fn geometry_params() -> [ParamSpec; 6] {
 /// Todos os parâmetros de um motor alternativo: cilindros e as medidas do pistão.
 pub fn reciprocating_params(cylinders: ParamSpec) -> Vec<ParamSpec> {
     let [bore, stroke, rod, compression, boost, supercharger] = geometry_params();
-    vec![cylinders, bore, stroke, rod, compression, boost, supercharger]
+    vec![
+        cylinders,
+        bore,
+        stroke,
+        rod,
+        compression,
+        boost,
+        supercharger,
+    ]
 }
 
 /// Lê as medidas de `params` sobre a geometria padrão.
@@ -90,8 +172,13 @@ pub fn reciprocating_args(design: &str, params: &Params) -> Result<(usize, Geome
 
 /// A parte de baixo que os motores de pistão e biela têm em comum: virabrequim, cilindros, bloco e
 /// pistões. `pin_spacing` é a distância entre moentes, que cada motor escolhe.
-pub fn reciprocating_bottom_end(line: AssemblyLineBuilder, geometry: Geometry, pin_spacing: f32) -> AssemblyLineBuilder {
-    line.piston(geometry.specs(0)).bottom_end(CrankshaftStation::new(geometry.crank(true, pin_spacing)))
+pub fn reciprocating_bottom_end(
+    line: AssemblyLineBuilder,
+    geometry: Geometry,
+    pin_spacing: f32,
+) -> AssemblyLineBuilder {
+    line.piston(geometry.specs(0))
+        .bottom_end(CrankshaftStation::new(geometry.crank(true, pin_spacing)))
         .bottom_end(CylindersStation::new(geometry))
         .bottom_end(BlocksStation::new(BlockSpec::default()))
         .bottom_end(PistonsStation::new(geometry.piston()))

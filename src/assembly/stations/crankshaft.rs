@@ -33,7 +33,10 @@ impl Station for CrankshaftStation {
         for (i, slot) in ctx.slots.iter().enumerate() {
             let phase = ctx.plan.cylinder_phases_deg[i];
             let key = (slot.pin, (phase * 1000.0).round() as i64);
-            let pin = *made.entry(key).or_insert_with(|| self.crank.spawn_pin(ctx.world, shaft, slot.pin, pin_count, phase));
+            let pin = *made.entry(key).or_insert_with(|| {
+                self.crank
+                    .spawn_pin(ctx.world, shaft, slot.pin, pin_count, phase)
+            });
             pins.push(pin);
         }
         ctx.crankshaft = Some(shaft);

@@ -164,7 +164,15 @@ mod tests {
     use super::*;
 
     fn piston(cylinders: usize, bore: f32, stroke: f32, rod: f32, compression: f32) -> PistonSpecs {
-        PistonSpecs { cylinders, bore, stroke, rod, compression, boost_kpa: 0.0, sc_kpa: 0.0 }
+        PistonSpecs {
+            cylinders,
+            bore,
+            stroke,
+            rod,
+            compression,
+            boost_kpa: 0.0,
+            sc_kpa: 0.0,
+        }
     }
 
     fn close(a: f32, b: f32, rel: f32) -> bool {
@@ -176,33 +184,72 @@ mod tests {
     fn displacement_matches_a_hand_calculation() {
         let p = piston(4, 78.0, 76.0, 130.0, 10.0);
         let by_hand = 4.0 * std::f64::consts::PI / 4.0 * 7.8f64.powi(2) * 7.6;
-        assert!(close(p.displacement_cc(), by_hand as f32, 1e-5), "{} vs {by_hand}", p.displacement_cc());
+        assert!(
+            close(p.displacement_cc(), by_hand as f32, 1e-5),
+            "{} vs {by_hand}",
+            p.displacement_cc()
+        );
     }
 
     #[test]
     fn displacement_scales_with_each_dimension() {
         let base = piston(4, 78.0, 76.0, 130.0, 10.0);
         // dobrar o diâmetro quadruplica, dobrar o curso ou os cilindros dobra, a biela não conta
-        assert!(close(piston(4, 156.0, 76.0, 130.0, 10.0).displacement_cc(), 4.0 * base.displacement_cc(), 1e-5));
-        assert!(close(piston(4, 78.0, 152.0, 130.0, 10.0).displacement_cc(), 2.0 * base.displacement_cc(), 1e-5));
-        assert!(close(piston(8, 78.0, 76.0, 130.0, 10.0).displacement_cc(), 2.0 * base.displacement_cc(), 1e-5));
-        assert_eq!(piston(4, 78.0, 76.0, 170.0, 10.0).displacement_cc(), base.displacement_cc());
-        assert_eq!(piston(4, 78.0, 76.0, 130.0, 13.0).displacement_cc(), base.displacement_cc());
+        assert!(close(
+            piston(4, 156.0, 76.0, 130.0, 10.0).displacement_cc(),
+            4.0 * base.displacement_cc(),
+            1e-5
+        ));
+        assert!(close(
+            piston(4, 78.0, 152.0, 130.0, 10.0).displacement_cc(),
+            2.0 * base.displacement_cc(),
+            1e-5
+        ));
+        assert!(close(
+            piston(8, 78.0, 76.0, 130.0, 10.0).displacement_cc(),
+            2.0 * base.displacement_cc(),
+            1e-5
+        ));
+        assert_eq!(
+            piston(4, 78.0, 76.0, 170.0, 10.0).displacement_cc(),
+            base.displacement_cc()
+        );
+        assert_eq!(
+            piston(4, 78.0, 76.0, 130.0, 13.0).displacement_cc(),
+            base.displacement_cc()
+        );
     }
 
     /// O volume pela biela-manivela, integrado de novo a partir da posição do pistão em passos
     /// pequenos, tem de dar a cilindrada entre o PMS e o PMI, e a relação de compressão pedida.
     #[test]
     fn the_slider_crank_volume_gives_the_displacement_and_the_compression_ratio() {
-        for (bore, stroke, rod, compression) in [(78.0, 76.0, 130.0, 10.0), (64.0, 90.0, 100.0, 8.0), (86.0, 60.0, 180.0, 14.0), (80.0, 80.0, 120.0, 10.5)] {
+        for (bore, stroke, rod, compression) in [
+            (78.0, 76.0, 130.0, 10.0),
+            (64.0, 90.0, 100.0, 8.0),
+            (86.0, 60.0, 180.0, 14.0),
+            (80.0, 80.0, 120.0, 10.5),
+        ] {
             let p = piston(1, bore, stroke, rod, compression);
             let (tdc, bdc) = (p.volume_at(0.0), p.volume_at(180.0));
-            assert!(close(bdc - tdc, p.swept_volume(), 1e-4), "{bore}x{stroke}x{rod}: swept {} vs {}", bdc - tdc, p.swept_volume());
-            assert!(close(bdc / tdc, compression, 1e-4), "{bore}x{stroke}x{rod}: ratio {}", bdc / tdc);
+            assert!(
+                close(bdc - tdc, p.swept_volume(), 1e-4),
+                "{bore}x{stroke}x{rod}: swept {} vs {}",
+                bdc - tdc,
+                p.swept_volume()
+            );
+            assert!(
+                close(bdc / tdc, compression, 1e-4),
+                "{bore}x{stroke}x{rod}: ratio {}",
+                bdc / tdc
+            );
             // o volume nunca passa dos extremos, e é simétrico em volta do PMS
             for deg in 0..=360 {
                 let v = p.volume_at(deg as f32);
-                assert!(v >= tdc * (1.0 - 1e-5) && v <= bdc * (1.0 + 1e-5), "{deg} deg out of range");
+                assert!(
+                    v >= tdc * (1.0 - 1e-5) && v <= bdc * (1.0 + 1e-5),
+                    "{deg} deg out of range"
+                );
                 assert!(close(v, p.volume_at(360.0 - deg as f32), 1e-4));
             }
         }
@@ -215,7 +262,10 @@ mod tests {
         let n = 3600;
         let mut swept = 0.0f64;
         for i in 0..n {
-            let (a, b) = (180.0 * i as f32 / n as f32, 180.0 * (i + 1) as f32 / n as f32);
+            let (a, b) = (
+                180.0 * i as f32 / n as f32,
+                180.0 * (i + 1) as f32 / n as f32,
+            );
             swept += (p.volume_at(b) - p.volume_at(a)) as f64;
         }
         assert!(close(swept as f32, p.swept_volume(), 1e-4));
@@ -238,8 +288,20 @@ mod tests {
     /// 13B: R = 105, e = 15, b = 80 (Wikipedia): 654,7 cc por rotor; 1,3 L, 2,6 L e 3,9 L com 2 rotores.
     #[test]
     fn the_13b_matches_the_published_displacement() {
-        let r = RotarySpecs { rotors: 2, r: 105.0, e: 15.0, width: 80.0, compression: 9.0, boost_kpa: 0.0, sc_kpa: 0.0 };
-        assert!(close(r.chamber_volume() / CC, 654.7, 1e-3), "{}", r.chamber_volume() / CC);
+        let r = RotarySpecs {
+            rotors: 2,
+            r: 105.0,
+            e: 15.0,
+            width: 80.0,
+            compression: 9.0,
+            boost_kpa: 0.0,
+            sc_kpa: 0.0,
+        };
+        assert!(
+            close(r.chamber_volume() / CC, 654.7, 1e-3),
+            "{}",
+            r.chamber_volume() / CC
+        );
         assert!(close(r.displacement_cc(), 1309.0, 1e-3));
         assert!(close(r.equivalent_cc(), 2618.0, 1e-3));
         assert!(close(r.thermodynamic_cc(), 3927.0, 1e-3));
@@ -248,12 +310,45 @@ mod tests {
 
     #[test]
     fn rotary_displacement_scales_with_each_dimension() {
-        let base = RotarySpecs { rotors: 2, r: 105.0, e: 15.0, width: 80.0, compression: 9.0, boost_kpa: 0.0, sc_kpa: 0.0 };
-        for (a, b) in [(RotarySpecs { r: 210.0, ..base }, 2.0), (RotarySpecs { e: 30.0, ..base }, 2.0), (RotarySpecs { width: 160.0, ..base }, 2.0), (RotarySpecs { rotors: 3, ..base }, 1.5)] {
+        let base = RotarySpecs {
+            rotors: 2,
+            r: 105.0,
+            e: 15.0,
+            width: 80.0,
+            compression: 9.0,
+            boost_kpa: 0.0,
+            sc_kpa: 0.0,
+        };
+        for (a, b) in [
+            (RotarySpecs { r: 210.0, ..base }, 2.0),
+            (RotarySpecs { e: 30.0, ..base }, 2.0),
+            (
+                RotarySpecs {
+                    width: 160.0,
+                    ..base
+                },
+                2.0,
+            ),
+            (RotarySpecs { rotors: 3, ..base }, 1.5),
+        ] {
             assert!(close(a.displacement_cc(), b * base.displacement_cc(), 1e-5));
         }
-        assert_eq!(RotarySpecs { compression: 11.0, ..base }.displacement_cc(), base.displacement_cc());
-        let r = RotarySpecs { compression: 9.0, ..base };
-        assert!(close((r.chamber_volume() + r.clearance_volume()) / r.clearance_volume(), 9.0, 1e-5));
+        assert_eq!(
+            RotarySpecs {
+                compression: 11.0,
+                ..base
+            }
+            .displacement_cc(),
+            base.displacement_cc()
+        );
+        let r = RotarySpecs {
+            compression: 9.0,
+            ..base
+        };
+        assert!(close(
+            (r.chamber_volume() + r.clearance_volume()) / r.clearance_volume(),
+            9.0,
+            1e-5
+        ));
     }
 }

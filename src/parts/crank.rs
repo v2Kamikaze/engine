@@ -27,13 +27,24 @@ impl CrankSpec {
             world.insert_one(shaft, CrankDisc { radius }).unwrap();
         }
         if let Some(case) = &self.case {
-            world.spawn((Crankcase { shaft, radius: case.radius, wall: case.wall },));
+            world.spawn((Crankcase {
+                shaft,
+                radius: case.radius,
+                wall: case.wall,
+            },));
         }
         shaft
     }
 
     /// Moente na manivela `throw` (posição ao longo do eixo, entre `pin_count`), com a fase dada.
-    pub fn spawn_pin(&self, world: &mut World, shaft: Entity, throw: usize, pin_count: usize, phase_deg: f64) -> Entity {
+    pub fn spawn_pin(
+        &self,
+        world: &mut World,
+        shaft: Entity,
+        throw: usize,
+        pin_count: usize,
+        phase_deg: f64,
+    ) -> Entity {
         let z = (throw as f32 - (pin_count as f32 - 1.0) / 2.0) * self.pin_spacing;
         world.spawn((CrankPin {
             shaft,

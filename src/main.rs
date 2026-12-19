@@ -1,7 +1,7 @@
 //! Janela e laço principal do simulador. A biblioteca (`lib.rs`) tem o resto; veja `docs/arquitetura.md`.
 
 use engine::{
-    assembly::{despawn_engine, AssemblyLine, EngineConfig},
+    assembly::{AssemblyLine, EngineConfig, despawn_engine},
     ecs,
     ecu::{self, Revs, Throttle, Tune},
     engines,
@@ -27,7 +27,8 @@ fn main() {
     // o Esc é tratado no laço (o padrão do raylib fecharia a janela de qualquer jeito)
     rl.set_exit_key(None);
 
-    let mut iso = view::iso::Iso::new(&mut rl, &thread).expect("falha ao carregar os modelos e o shader (assets/)");
+    let mut iso = view::iso::Iso::new(&mut rl, &thread)
+        .expect("falha ao carregar os modelos e o shader (assets/)");
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     let center = Vector2::new(500.0, 620.0);
@@ -39,12 +40,16 @@ fn main() {
     let mut line: Rc<AssemblyLine> = library.get(&config);
     let mut revs = Revs::default();
     let mut throttle = Throttle::default();
-    let tune: Tune = engine::data::TuneData::standard().expect("a calibracao da ECU esta embutida e valida").tune;
+    let tune: Tune = engine::data::TuneData::standard()
+        .expect("a calibracao da ECU esta embutida e valida")
+        .tune;
     let mut paused = false;
     let mut rng = ecs::Rng::new(0x9E37_79B9);
     // o clique que começou fora da interface é que gira a câmera (clicar nos botões não gira)
     let mut dragging = false;
-    let mut engine = line.assemble(&mut world, center, revs.visual_rpm()).expect("a linha foi validada ao ser construida");
+    let mut engine = line
+        .assemble(&mut world, center, revs.visual_rpm())
+        .expect("a linha foi validada ao ser construida");
 
     while !rl.window_should_close() {
         let dt = rl.get_frame_time();
@@ -62,7 +67,9 @@ fn main() {
             iso.reset();
             despawn_engine(&mut world, engine);
             line = library.get(&config);
-            engine = line.assemble(&mut world, center, revs.visual_rpm()).expect("a linha foi validada ao ser construida");
+            engine = line
+                .assemble(&mut world, center, revs.visual_rpm())
+                .expect("a linha foi validada ao ser construida");
         }
         if rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT) {
             dragging = !ui::over_ui(&layout, rl.get_mouse_position());
@@ -103,7 +110,13 @@ fn main() {
 
         // a roda do turbo gira mais rápido quanto mais pressão ele faz (animação, não o RPM real do turbo)
         let boost = line.specs().boost_kpa();
-        let fill = if boost > 0.0 { ecu::operating_point(line.specs(), &tune, revs.rpm(), throttle.opening()).turbo_boost_kpa / boost } else { 0.0 };
+        let fill = if boost > 0.0 {
+            ecu::operating_point(line.specs(), &tune, revs.rpm(), throttle.opening())
+                .turbo_boost_kpa
+                / boost
+        } else {
+            0.0
+        };
         for t in world.query_mut::<&mut ecs::Turbocharger>() {
             t.speed_rpm = 30.0 + 210.0 * fill.clamp(0.0, 1.0);
         }
@@ -124,8 +137,21 @@ fn main() {
         // desenho
         let mut d = rl.begin_drawing(&thread);
         d.clear_background(view::palette::BG);
-        iso.render(&mut d, &world, layout.window.x, layout.window.y, layout.engine_origin, layout.engine_fit);
-        view::gauge::rpm_gauge(revs.rpm(), &mut d, layout.gauge_center, layout.gauge_radius, view::gauge::LINE);
+        iso.render(
+            &mut d,
+            &world,
+            layout.window.x,
+            layout.window.y,
+            layout.engine_origin,
+            layout.engine_fit,
+        );
+        view::gauge::rpm_gauge(
+            revs.rpm(),
+            &mut d,
+            layout.gauge_center,
+            layout.gauge_radius,
+            view::gauge::LINE,
+        );
 
         let fps = d.get_fps();
         ui::hud::draw(&mut d, &layout, &line, &revs, &throttle, &tune, paused, fps);
@@ -138,13 +164,17 @@ fn initial_config(library: &Library, args: &[String]) -> EngineConfig {
     let registry = library.registry();
     let id = args
         .iter()
-        .find_map(|a| registry.designs().iter().map(|d| d.id()).find(|id| id == a ))
+        .find_map(|a| registry.designs().iter().map(|d| d.id()).find(|id| id == a))
         .unwrap_or("line");
     let mut config = registry.default_config(id).expect("design do registro");
     if let Some(n) = args.iter().find_map(|a| a.parse::<i32>().ok()) {
         let mut wanted = config.clone();
         // o primeiro parâmetro de cada motor é a contagem (cilindros, rotores)
-        let count = registry.designs().iter().find(|d| d.id() == id).and_then(|d| d.params().first().map(|s| s.key));
+        let count = registry
+            .designs()
+            .iter()
+            .find(|d| d.id() == id)
+            .and_then(|d| d.params().first().map(|s| s.key));
         let Some(key) = count else { return config };
         wanted.params.set(key, n);
         if registry.build(&wanted).is_ok() {

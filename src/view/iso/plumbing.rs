@@ -34,7 +34,8 @@ const INTERCOOLER_SIZE: (f32, f32, f32) = (16.0, 5.0, 26.0);
 const TAILPIPE: (f32, f32) = (12.0, 26.0);
 
 fn average(points: &[Vector3]) -> Option<Vector3> {
-    (!points.is_empty()).then(|| points.iter().fold(Vector3::zero(), |a, b| a + *b) * (1.0 / points.len() as f32))
+    (!points.is_empty())
+        .then(|| points.iter().fold(Vector3::zero(), |a, b| a + *b) * (1.0 / points.len() as f32))
 }
 
 fn at_height(v: Vector3, y: f32) -> Vector3 {
@@ -43,7 +44,13 @@ fn at_height(v: Vector3, y: f32) -> Vector3 {
 
 /// Caminho de `a` a `b` por cima: sobe até a altura `level`, anda em x e depois em z lá em cima, e desce.
 fn over(a: Vector3, b: Vector3, level: f32) -> Vec<Vector3> {
-    vec![a, at_height(a, level), Vector3::new(b.x, level, a.z), at_height(b, level), b]
+    vec![
+        a,
+        at_height(a, level),
+        Vector3::new(b.x, level, a.z),
+        at_height(b, level),
+        b,
+    ]
 }
 
 /// Tira os pontos repetidos e os que estão no meio de uma reta.
@@ -74,7 +81,13 @@ fn flange<D: RaylibDraw3D>(p: &mut Painter<D>, at: Vector3, dir: Vector3, diamet
 }
 
 /// Desenha o tubo pelos pontos, com os cantos chanfrados e flanges nos cantos e nas pontas.
-fn tube<D: RaylibDraw3D>(p: &mut Painter<D>, points: Vec<Vector3>, color: Color, diameter: f32, u: f32) {
+fn tube<D: RaylibDraw3D>(
+    p: &mut Painter<D>,
+    points: Vec<Vector3>,
+    color: Color,
+    diameter: f32,
+    u: f32,
+) {
     let pts = simplify(points);
     if pts.len() < 2 {
         return;
@@ -84,10 +97,18 @@ fn tube<D: RaylibDraw3D>(p: &mut Painter<D>, points: Vec<Vector3>, color: Color,
     let mut path = vec![pts[0]];
     for i in 1..pts.len() - 1 {
         let (a, c, b) = (pts[i - 1], pts[i], pts[i + 1]);
-        let k = (BEND * u).min((c - a).length() * 0.5).min((b - c).length() * 0.5);
+        let k = (BEND * u)
+            .min((c - a).length() * 0.5)
+            .min((b - c).length() * 0.5);
         path.push(c - dir(a, c) * k);
         path.push(c + dir(c, b) * k);
-        flange(p, *path.iter().rev().nth(1).unwrap(), dir(a, c), diameter, u);
+        flange(
+            p,
+            *path.iter().rev().nth(1).unwrap(),
+            dir(a, c),
+            diameter,
+            u,
+        );
         flange(p, *path.last().unwrap(), dir(c, b), diameter, u);
     }
     path.push(*pts.last().unwrap());
@@ -95,7 +116,13 @@ fn tube<D: RaylibDraw3D>(p: &mut Painter<D>, points: Vec<Vector3>, color: Color,
         p.pipe(w[0], w[1], diameter, color);
     }
     flange(p, pts[0], dir(pts[0], pts[1]), diameter, u);
-    flange(p, pts[pts.len() - 1], dir(pts[pts.len() - 2], pts[pts.len() - 1]), diameter, u);
+    flange(
+        p,
+        pts[pts.len() - 1],
+        dir(pts[pts.len() - 2], pts[pts.len() - 1]),
+        diameter,
+        u,
+    );
 }
 
 /// Filtro de ar numa boca: um tubo curto e um cilindro mais grosso na ponta, para fora de `mouth` em `dir`.
@@ -103,16 +130,27 @@ fn air_filter<D: RaylibDraw3D>(p: &mut Painter<D>, mouth: Vector3, dir: Vector3,
     let neck = mouth + dir * (4.0 * u);
     p.pipe(mouth, neck, PIPE * u, AIR);
     flange(p, neck, dir, PIPE * u, u);
-    p.pipe(neck, neck + dir * (FILTER_LENGTH * u), FILTER_DIAMETER * u, FILTER);
+    p.pipe(
+        neck,
+        neck + dir * (FILTER_LENGTH * u),
+        FILTER_DIAMETER * u,
+        FILTER,
+    );
 }
 
 pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, base: &[Vector3], ends: &Ends) {
     let (turbo, sc) = (turbo::ports(world, base), supercharger::ports(world, base));
-    let Some(u) = turbo.as_ref().map(|t| t.u).or(sc.as_ref().map(|s| s.u)) else { return };
+    let Some(u) = turbo.as_ref().map(|t| t.u).or(sc.as_ref().map(|s| s.u)) else {
+        return;
+    };
     let d = PIPE * u;
     let (up, back) = (Vector3::new(0.0, 1.0, 0.0), Vector3::new(0.0, 0.0, 1.0));
-    let Some((lo, hi)) = turbo::extent(base) else { return };
-    let Some(intake) = average(&ends.intake) else { return };
+    let Some((lo, hi)) = turbo::extent(base) else {
+        return;
+    };
+    let Some(intake) = average(&ends.intake) else {
+        return;
+    };
 
     // todos os tubos passam por cima do cabeçote: o escape num nível e o ar, um pouco mais alto
     let top = hi.y.max(ends.top) + 6.0 * u;
@@ -129,7 +167,13 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, base: &[Vector3]
         // escapamento: para trás e para baixo
         let out = t.turbine_out;
         let tail = out - back * (TAILPIPE.0 * u);
-        tube(p, vec![out, tail, tail - up * (TAILPIPE.1 * u)], COPPER, d * 1.3, u);
+        tube(
+            p,
+            vec![out, tail, tail - up * (TAILPIPE.1 * u)],
+            COPPER,
+            d * 1.3,
+            u,
+        );
         // ar: o turbo respira pelo filtro
         air_filter(p, t.air_in, back, u);
     }
@@ -147,18 +191,40 @@ pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, base: &[Vector3]
         // a saída sai do lado do motor, sobe e vai ao intercooler pelo lado esquerdo dele
         let side = s.air_out.x + 6.0 * u;
         let into = Vector3::new(cooler.x - half.x, air_y, cooler.z);
-        let pts = vec![s.air_out, Vector3::new(side, s.air_out.y, s.air_out.z), Vector3::new(side, air_y, s.air_out.z), Vector3::new(side, air_y, cooler.z), into];
+        let pts = vec![
+            s.air_out,
+            Vector3::new(side, s.air_out.y, s.air_out.z),
+            Vector3::new(side, air_y, s.air_out.z),
+            Vector3::new(side, air_y, cooler.z),
+            into,
+        ];
         tube(p, pts, AIR, d, u);
     } else if let Some(a) = from_turbo {
         // só o turbo: do compressor sobe e entra no intercooler pelo lado direito dele
         let into = Vector3::new(cooler.x + half.x, air_y, cooler.z);
-        tube(p, vec![a, at_height(a, air_y), Vector3::new(a.x, air_y, cooler.z), into], AIR, d, u);
+        tube(
+            p,
+            vec![
+                a,
+                at_height(a, air_y),
+                Vector3::new(a.x, air_y, cooler.z),
+                into,
+            ],
+            AIR,
+            d,
+            u,
+        );
     }
     p.part(Part::Cube, cooler, Mat4::IDENTITY, half * 2.0, INTERCOOLER);
     // do intercooler, pela frente, a cada ponta do coletor de admissão: anda por cima e desce
     let out = Vector3::new(cooler.x, air_y, cooler.z + half.z);
     for e in &ends.intake {
-        let pts = vec![out, Vector3::new(e.x, air_y, out.z), Vector3::new(e.x, air_y, e.z), *e];
+        let pts = vec![
+            out,
+            Vector3::new(e.x, air_y, out.z),
+            Vector3::new(e.x, air_y, e.z),
+            *e,
+        ];
         tube(p, pts, AIR, d, u);
     }
 }
@@ -180,16 +246,32 @@ mod tests {
             let mut world = World::new();
             line.assemble(&mut world, Vector2::zero(), 200.0).unwrap();
             let ends = manifold_ends(&world);
-            assert!(!ends.exhaust.is_empty() && ends.exhaust.len() == ends.intake.len(), "{}: {} exhaust, {} intake", design.id(), ends.exhaust.len(), ends.intake.len());
+            assert!(
+                !ends.exhaust.is_empty() && ends.exhaust.len() == ends.intake.len(),
+                "{}: {} exhaust, {} intake",
+                design.id(),
+                ends.exhaust.len(),
+                ends.intake.len()
+            );
             for (e, i) in ends.exhaust.iter().zip(&ends.intake) {
-                assert!(e.x.is_finite() && e.y.is_finite() && e.z.is_finite() && i.x.is_finite(), "{}", design.id());
-                assert!((*e - *i).length() > 1.0, "{}: exhaust and intake at the same point", design.id());
+                assert!(
+                    e.x.is_finite() && e.y.is_finite() && e.z.is_finite() && i.x.is_finite(),
+                    "{}",
+                    design.id()
+                );
+                assert!(
+                    (*e - *i).length() > 1.0,
+                    "{}: exhaust and intake at the same point",
+                    design.id()
+                );
             }
         }
         // V: duas bancadas; rotativo de 2 rotores: dois canais de cada
         let count = |id: &str| {
             let design = reg.get(id).unwrap();
-            let line = design.build(&reg.default_config(id).unwrap().params).unwrap();
+            let line = design
+                .build(&reg.default_config(id).unwrap().params)
+                .unwrap();
             let mut world = World::new();
             line.assemble(&mut world, Vector2::zero(), 200.0).unwrap();
             manifold_ends(&world).exhaust.len()
@@ -211,7 +293,11 @@ mod tests {
         }
         for w in path.windows(2) {
             let d = w[1] - w[0];
-            assert_eq!([d.x, d.y, d.z].iter().filter(|c| c.abs() > 1e-6).count(), 1, "a leg changes more than one axis");
+            assert_eq!(
+                [d.x, d.y, d.z].iter().filter(|c| c.abs() > 1e-6).count(),
+                1,
+                "a leg changes more than one axis"
+            );
         }
         // alinhados em x e z: só sobe e desce, sem andar por cima
         assert_eq!(simplify(over(a, at_height(a, -5.0), 20.0)).len(), 3);

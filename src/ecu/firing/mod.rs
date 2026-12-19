@@ -24,7 +24,7 @@ mod spec;
 
 pub use basis::Basis;
 pub use geometry::FiringGeometry;
+pub use plan::FiringPlan;
 #[cfg(test)]
 pub use plan::assert_one_at_a_time;
-pub use plan::FiringPlan;
 pub use spec::FiringSpec;

@@ -1,6 +1,9 @@
 //! Tabela de ignição de um tipo de motor de pistão (`data/engines/*.toml`).
 
-use crate::{assembly::BuildError, ecu::firing::{Basis, FiringSpec}};
+use crate::{
+    assembly::BuildError,
+    ecu::firing::{Basis, FiringSpec},
+};
 use serde::Deserialize;
 
 const LINE: &str = include_str!("../../data/engines/line.toml");
@@ -56,7 +59,9 @@ impl EngineTable {
         self.firing
             .iter()
             .find(|e| e.cylinders == cylinders)
-            .ok_or_else(|| BuildError::Data(format!("{}: no data for {cylinders} cylinders", self.name)))
+            .ok_or_else(|| {
+                BuildError::Data(format!("{}: no data for {cylinders} cylinders", self.name))
+            })
     }
 
     /// A ignição declarada para `cylinders`.
@@ -64,19 +69,27 @@ impl EngineTable {
         let e = self.entry(cylinders)?;
         match (&e.order, &e.pin_phases_deg, &e.turns) {
             (Some(order), None, None) => Ok(FiringSpec::order(order.clone(), e.basis)),
-            (None, Some(phases), Some(turns)) => Ok(FiringSpec::crank(phases.clone(), turns.clone(), e.basis)),
-            _ => Err(BuildError::Data(format!("{}, {cylinders} cylinders: use either `order` or `pin_phases_deg` with `turns`", self.name))),
+            (None, Some(phases), Some(turns)) => {
+                Ok(FiringSpec::crank(phases.clone(), turns.clone(), e.basis))
+            }
+            _ => Err(BuildError::Data(format!(
+                "{}, {cylinders} cylinders: use either `order` or `pin_phases_deg` with `turns`",
+                self.name
+            ))),
         }
     }
 
     /// O ângulo do tipo, igual para todas as contagens (a entrada não o sobrepõe).
     pub fn type_angle_deg(&self) -> Result<f32, BuildError> {
-        self.angle_deg.ok_or_else(|| BuildError::Data(format!("{}: no angle_deg", self.name)))
+        self.angle_deg
+            .ok_or_else(|| BuildError::Data(format!("{}: no angle_deg", self.name)))
     }
 
     /// O ângulo para `cylinders`: o da contagem, se tiver, senão o do tipo.
     pub fn angle_deg(&self, cylinders: usize) -> Result<f32, BuildError> {
         let e = self.entry(cylinders)?;
-        e.angle_deg.or(self.angle_deg).ok_or_else(|| BuildError::Data(format!("{}: no angle_deg", self.name)))
+        e.angle_deg
+            .or(self.angle_deg)
+            .ok_or_else(|| BuildError::Data(format!("{}: no angle_deg", self.name)))
     }
 }

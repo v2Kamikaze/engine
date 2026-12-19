@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    ecs::{gas, gas::Gas, kinematics, Chamber, Cylinder, GasKind, Particle, RotaryGas, Rng},
+    ecs::{Chamber, Cylinder, GasKind, Particle, Rng, RotaryGas, gas, gas::Gas, kinematics},
     ecu::Stroke,
 };
 use hecs::{Entity, World};
@@ -15,12 +15,18 @@ fn stroke_of(world: &World, e: Entity) -> Stroke {
     if let Ok(c) = world.get::<&Cylinder>(e) {
         return c.cycle.stroke(c.phase);
     }
-    let c = world.get::<&Chamber>(e).expect("a câmara tem Cylinder ou Chamber");
+    let c = world
+        .get::<&Chamber>(e)
+        .expect("a câmara tem Cylinder ou Chamber");
     c.cycle.stroke(c.phase)
 }
 
 fn count<G: Gas>(world: &World, chamber: Entity) -> usize {
-    world.query::<&G>().iter().filter(|g| g.chamber() == chamber).count()
+    world
+        .query::<&G>()
+        .iter()
+        .filter(|g| g.chamber() == chamber)
+        .count()
 }
 
 /// Roda a simulação com o gás; `check` olha o mundo depois de cada quadro.
@@ -42,10 +48,23 @@ fn simulate(line: &crate::assembly::AssemblyLine, frames: usize, mut check: impl
 fn no_fresh_gas_in_the_power_stroke<G: Gas>(world: &World, chambers: &[Entity]) {
     for &c in chambers {
         let since_fire = |phase: f32, fire: f64| phase.to_degrees() - fire as f32;
-        let spreading = crate::ecu::ignition::IGNITION_DELAY_DEG + crate::ecu::ignition::SPARK_WINDOW_DEG;
-        let flame_spreading = world.get::<&Cylinder>(c).map(|cy| since_fire(cy.phase, cy.cycle.fire_phase_deg())).or_else(|_| world.get::<&Chamber>(c).map(|ch| since_fire(ch.phase, ch.cycle.fire_phase_deg()))).is_ok_and(|since| since <= spreading);
+        let spreading =
+            crate::ecu::ignition::IGNITION_DELAY_DEG + crate::ecu::ignition::SPARK_WINDOW_DEG;
+        let flame_spreading = world
+            .get::<&Cylinder>(c)
+            .map(|cy| since_fire(cy.phase, cy.cycle.fire_phase_deg()))
+            .or_else(|_| {
+                world
+                    .get::<&Chamber>(c)
+                    .map(|ch| since_fire(ch.phase, ch.cycle.fire_phase_deg()))
+            })
+            .is_ok_and(|since| since <= spreading);
         if stroke_of(world, c) == Stroke::Power && !flame_spreading {
-            let fresh = world.query::<&G>().iter().filter(|g| g.chamber() == c && g.kind() == GasKind::Fresh).count();
+            let fresh = world
+                .query::<&G>()
+                .iter()
+                .filter(|g| g.chamber() == c && g.kind() == GasKind::Fresh)
+                .count();
             assert_eq!(fresh, 0, "fresh gas in a {:?} stroke", stroke_of(world, c));
         }
     }
@@ -53,12 +72,19 @@ fn no_fresh_gas_in_the_power_stroke<G: Gas>(world: &World, chambers: &[Entity]) 
 
 #[test]
 fn piston_gas_stays_inside_the_cylinder_and_under_the_limit() {
-    for line in [line_engine(4, Default::default()).unwrap(), v_engine(6, Default::default()).unwrap()] {
+    for line in [
+        line_engine(4, Default::default()).unwrap(),
+        v_engine(6, Default::default()).unwrap(),
+    ] {
         let mut seen = 0;
         let mut world_chambers: Vec<Entity> = Vec::new();
         simulate(&line, 400, |world| {
             if world_chambers.is_empty() {
-                world_chambers = world.query::<(Entity, &Cylinder)>().iter().map(|(e, _)| e).collect();
+                world_chambers = world
+                    .query::<(Entity, &Cylinder)>()
+                    .iter()
+                    .map(|(e, _)| e)
+                    .collect();
             }
             for &c in &world_chambers {
                 let n = count::<Particle>(world, c);
@@ -67,12 +93,20 @@ fn piston_gas_stays_inside_the_cylinder_and_under_the_limit() {
             }
             for p in world.query::<&Particle>().iter() {
                 let bore = world.get::<&Cylinder>(p.cylinder).unwrap().bore;
-                assert!(p.x.abs() <= bore / 2.0 - 3.0 + 1e-3, "x {} outside the bore {bore}", p.x);
+                assert!(
+                    p.x.abs() <= bore / 2.0 - 3.0 + 1e-3,
+                    "x {} outside the bore {bore}",
+                    p.x
+                );
                 assert!((0.0..=1.0).contains(&p.r), "r {}", p.r);
             }
             no_fresh_gas_in_the_power_stroke::<Particle>(world, &world_chambers);
         });
-        assert!(seen > 20, "{}: the intake never filled the cylinders (max {seen})", line.name());
+        assert!(
+            seen > 20,
+            "{}: the intake never filled the cylinders (max {seen})",
+            line.name()
+        );
     }
 }
 
@@ -84,7 +118,11 @@ fn rotary_gas_stays_inside_the_chamber_and_under_the_limit() {
         let mut chambers: Vec<Entity> = Vec::new();
         simulate(&line, 600, |world| {
             if chambers.is_empty() {
-                chambers = world.query::<(Entity, &Chamber)>().iter().map(|(e, _)| e).collect();
+                chambers = world
+                    .query::<(Entity, &Chamber)>()
+                    .iter()
+                    .map(|(e, _)| e)
+                    .collect();
             }
             for &c in &chambers {
                 let n = count::<RotaryGas>(world, c);
@@ -92,11 +130,19 @@ fn rotary_gas_stays_inside_the_chamber_and_under_the_limit() {
                 seen = seen.max(n);
             }
             for g in world.query::<&RotaryGas>().iter() {
-                assert!((0.04..=0.96).contains(&g.s) && (0.05..=0.95).contains(&g.t), "gas at s {} t {}", g.s, g.t);
+                assert!(
+                    (0.04..=0.96).contains(&g.s) && (0.05..=0.95).contains(&g.t),
+                    "gas at s {} t {}",
+                    g.s,
+                    g.t
+                );
             }
             no_fresh_gas_in_the_power_stroke::<RotaryGas>(world, &chambers);
         });
-        assert!(seen > 20, "{rotors} rotors: the intake never filled the chambers (max {seen})");
+        assert!(
+            seen > 20,
+            "{rotors} rotors: the intake never filled the chambers (max {seen})"
+        );
     }
 }
 
@@ -137,10 +183,16 @@ fn drains_by_the_end_of_the_exhaust<G: Gas>(line: &crate::assembly::AssemblyLine
         let left = history[end].1;
         println!("expansion peak {peak} -> end of the exhaust {left}");
         assert!(peak > 20, "almost no gas to exhaust ({peak})");
-        assert!(left * 2 <= peak, "the exhaust left {left} of {peak} particles");
+        assert!(
+            left * 2 <= peak,
+            "the exhaust left {left} of {peak} particles"
+        );
         checked += 1;
     }
-    assert!(checked >= 2, "only {checked} complete expansion+exhaust in the run");
+    assert!(
+        checked >= 2,
+        "only {checked} complete expansion+exhaust in the run"
+    );
 }
 
 #[test]

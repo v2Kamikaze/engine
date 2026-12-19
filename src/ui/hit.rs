@@ -1,4 +1,4 @@
-use super::{widgets, Layout};
+use super::{Layout, widgets};
 use raylib::prelude::*;
 
 /// O ponteiro está sobre algum painel? Usado para o mouse não girar a câmera ao clicar na interface.

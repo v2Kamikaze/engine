@@ -21,7 +21,16 @@ pub fn rpm_gauge(rpm: f32, d: &mut RaylibDrawHandle, c: Vector2, radius: f32, px
     }
     for i in 0..=10 {
         let a = a0 + sweep * i as f32 / 10.0;
-        d.draw_line_ex(pt(a, 0.82), pt(a, 0.95), px, if i as f32 / 10.0 >= REDLINE / GAUGE_MAX { ORANGE } else { PISTON });
+        d.draw_line_ex(
+            pt(a, 0.82),
+            pt(a, 0.95),
+            px,
+            if i as f32 / 10.0 >= REDLINE / GAUGE_MAX {
+                ORANGE
+            } else {
+                PISTON
+            },
+        );
     }
     let a = a0 + sweep * (rpm / GAUGE_MAX).clamp(0.0, 1.0);
     d.draw_line_ex(c, pt(a, 0.78), px, Color::new(240, 120, 170, 255));

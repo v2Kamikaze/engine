@@ -1,9 +1,9 @@
+use super::design::{BANK_STAGGER, VEngine};
 use crate::{
-    engines::common::{reciprocating_bottom_end, Reciprocating},
     assembly::{AssemblyLine, BuildError, CylinderSlot, HeadStation},
+    engines::common::{Reciprocating, reciprocating_bottom_end},
     parts::{Direct2ValveHead, Geometry, PIN_SPACING},
 };
-use super::design::{BANK_STAGGER, VEngine};
 
 /// Monta um V a 90°: `v_engine(8, Geometry::default())`.
 pub fn v_engine(cylinders: usize, geometry: Geometry) -> Result<AssemblyLine, BuildError> {
@@ -15,9 +15,16 @@ pub fn v_engine(cylinders: usize, geometry: Geometry) -> Result<AssemblyLine, Bu
             [-half, half]
                 .into_iter()
                 .enumerate()
-                .map(move |(bank, angle)| CylinderSlot::new(pin, bank, angle).with_z_offset((bank as f32 - 0.5) * BANK_STAGGER))
+                .map(move |(bank, angle)| {
+                    CylinderSlot::new(pin, bank, angle)
+                        .with_z_offset((bank as f32 - 0.5) * BANK_STAGGER)
+                })
         })
         .collect();
-    let line = AssemblyLine::builder(format!("V{cylinders}")).slots(slots).firing(VEngine::firing_spec(cylinders)?);
-    reciprocating_bottom_end(line, geometry, PIN_SPACING).top_end(HeadStation::new(Direct2ValveHead::standard())).build()
+    let line = AssemblyLine::builder(format!("V{cylinders}"))
+        .slots(slots)
+        .firing(VEngine::firing_spec(cylinders)?);
+    reciprocating_bottom_end(line, geometry, PIN_SPACING)
+        .top_end(HeadStation::new(Direct2ValveHead::standard()))
+        .build()
 }

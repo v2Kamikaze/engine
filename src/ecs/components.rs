@@ -20,7 +20,11 @@ impl Frame {
     pub fn new(origin: Vector2, angle_from_vertical_deg: f32) -> Self {
         let a = angle_from_vertical_deg.to_radians();
         let u = Vector2::new(a.sin(), -a.cos());
-        Self { origin, u, perp: Vector2::new(-u.y, u.x) }
+        Self {
+            origin,
+            u,
+            perp: Vector2::new(-u.y, u.x),
+        }
     }
 
     /// Ponto de tela a partir de coordenadas locais.

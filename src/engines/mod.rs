@@ -28,11 +28,11 @@ mod vr_engine;
 mod w_engine;
 
 pub use catalog::registry;
-pub use line_engine::{line_engine, LineEngine};
-pub use rotary_engine::{rotary_engine, RotaryEngine};
-pub use v_engine::{v_engine, VEngine};
-pub use vr_engine::{vr_engine, SharedVrHead, VrEngine};
-pub use w_engine::{w_engine, WEngine};
+pub use line_engine::{LineEngine, line_engine};
+pub use rotary_engine::{RotaryEngine, rotary_engine};
+pub use v_engine::{VEngine, v_engine};
+pub use vr_engine::{SharedVrHead, VrEngine, vr_engine};
+pub use w_engine::{WEngine, w_engine};
 
 #[cfg(test)]
 mod gas_tests;

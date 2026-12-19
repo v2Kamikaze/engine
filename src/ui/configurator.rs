@@ -9,8 +9,8 @@
 //! Teclado: `T` troca o tipo, `P` escolhe o parâmetro, esquerda/direita mudam o valor dele.
 //! Mouse: clicar nos botões.
 
-use super::widgets::{button, contains, panel, rect, wrapped, GOLD, RED, TEAL};
 use super::Layout;
+use super::widgets::{GOLD, RED, TEAL, button, contains, panel, rect, wrapped};
 use crate::assembly::{AssemblyLine, EngineConfig, ParamSpec, Registry};
 use raylib::prelude::*;
 
@@ -26,7 +26,12 @@ pub struct Configurator {
 }
 
 fn design_button(p: Rectangle, i: usize) -> Rectangle {
-    rect(p.x as i32 + 14, p.y as i32 + 40 + DESIGN_ROW * i as i32, p.width as i32 - 28, 28)
+    rect(
+        p.x as i32 + 14,
+        p.y as i32 + 40 + DESIGN_ROW * i as i32,
+        p.width as i32 - 28,
+        28,
+    )
 }
 
 /// `y` do primeiro parâmetro: abaixo dos botões de tipo e da descrição (reservada).
@@ -43,7 +48,12 @@ fn minus(p: Rectangle, design_count: usize, i: usize) -> Rectangle {
 }
 
 fn plus(p: Rectangle, design_count: usize, i: usize) -> Rectangle {
-    rect(p.x as i32 + p.width as i32 - 14 - 44, param_y(p, design_count, i) + 14, 44, 28)
+    rect(
+        p.x as i32 + p.width as i32 - 14 - 44,
+        param_y(p, design_count, i) + 14,
+        44,
+        28,
+    )
 }
 
 impl Configurator {
@@ -56,7 +66,10 @@ impl Configurator {
     }
 
     fn step_param(&self, registry: &Registry, config: &mut EngineConfig, i: usize, up: bool) {
-        let specs = registry.get(config.design).expect("design do registro").params();
+        let specs = registry
+            .get(config.design)
+            .expect("design do registro")
+            .params();
         let Some(spec) = specs.get(i) else { return };
         if let Some(next) = spec.next(config.params.get(spec.key), up) {
             config.params.set(spec.key, next);
@@ -64,12 +77,21 @@ impl Configurator {
     }
 
     /// Lê teclado e mouse e altera `config`. Devolve `true` se o motor mudou.
-    pub fn update(&mut self, rl: &RaylibHandle, layout: &Layout, registry: &Registry, config: &mut EngineConfig) -> bool {
+    pub fn update(
+        &mut self,
+        rl: &RaylibHandle,
+        layout: &Layout,
+        registry: &Registry,
+        config: &mut EngineConfig,
+    ) -> bool {
         let before = config.clone();
         let p = layout.configurator;
         let designs = registry.designs();
         let n = designs.len();
-        let current = designs.iter().position(|d| d.id() == config.design).unwrap_or(0);
+        let current = designs
+            .iter()
+            .position(|d| d.id() == config.design)
+            .unwrap_or(0);
         let param_count = designs[current].params().len().max(1);
 
         if rl.is_key_pressed(KeyboardKey::KEY_T) {
@@ -78,7 +100,10 @@ impl Configurator {
         if rl.is_key_pressed(KeyboardKey::KEY_P) {
             self.focus = (self.focus + 1) % param_count;
         }
-        for (key, up) in [(KeyboardKey::KEY_RIGHT, true), (KeyboardKey::KEY_LEFT, false)] {
+        for (key, up) in [
+            (KeyboardKey::KEY_RIGHT, true),
+            (KeyboardKey::KEY_LEFT, false),
+        ] {
             if rl.is_key_pressed(key) {
                 self.step_param(registry, config, self.focus, up);
             }
@@ -103,7 +128,14 @@ impl Configurator {
     }
 
     /// Desenha o painel e a linha do tempo. `line` é a linha de montagem de `config`.
-    pub fn draw(&self, d: &mut RaylibDrawHandle, layout: &Layout, registry: &Registry, config: &EngineConfig, line: &AssemblyLine) {
+    pub fn draw(
+        &self,
+        d: &mut RaylibDrawHandle,
+        layout: &Layout,
+        registry: &Registry,
+        config: &EngineConfig,
+        line: &AssemblyLine,
+    ) {
         let p = layout.configurator;
         let (x, inner) = (p.x as i32, p.width as i32 - 28);
         panel(d, p, Some("CONFIGURATOR"));
@@ -111,10 +143,24 @@ impl Configurator {
         let designs = registry.designs();
         let n = designs.len();
         for (i, design) in designs.iter().enumerate() {
-            button(d, design_button(p, i), design.label(), design.id() == config.design, true);
+            button(
+                d,
+                design_button(p, i),
+                design.label(),
+                design.id() == config.design,
+                true,
+            );
         }
         let design = registry.get(config.design).expect("design do registro");
-        wrapped(d, design.describe(), x + 14, p.y as i32 + 40 + DESIGN_ROW * n as i32 + 4, inner, 13, Color::GRAY);
+        wrapped(
+            d,
+            design.describe(),
+            x + 14,
+            p.y as i32 + 40 + DESIGN_ROW * n as i32 + 4,
+            inner,
+            13,
+            Color::GRAY,
+        );
 
         for (i, spec) in design.params().iter().enumerate() {
             self.param_row(d, p, n, i, spec, config.params.get(spec.key));
@@ -125,7 +171,15 @@ impl Configurator {
         let mut iy = param_y(p, n, design.params().len()) + 8;
         d.draw_text("FIRING", x + 14, iy, 14, GOLD);
         iy += 20;
-        iy += wrapped(d, &format!("order {}", plan.order_text().replace('-', ", ")), x + 14, iy, inner, 14, Color::WHITE);
+        iy += wrapped(
+            d,
+            &format!("order {}", plan.order_text().replace('-', ", ")),
+            x + 14,
+            iy,
+            inner,
+            14,
+            Color::WHITE,
+        );
         let rhythm = if plan.even { TEAL } else { RED };
         iy += wrapped(d, &plan.rhythm_text(), x + 14, iy, inner, 14, rhythm);
         if let Some(split) = plan.split_text() {
@@ -136,16 +190,50 @@ impl Configurator {
         timeline(d, layout.timeline, line);
     }
 
-    fn param_row(&self, d: &mut RaylibDrawHandle, p: Rectangle, designs: usize, i: usize, spec: &ParamSpec, value: i32) {
+    fn param_row(
+        &self,
+        d: &mut RaylibDrawHandle,
+        p: Rectangle,
+        designs: usize,
+        i: usize,
+        spec: &ParamSpec,
+        value: i32,
+    ) {
         let (x, w) = (p.x as i32, p.width as i32);
         let y = param_y(p, designs, i);
-        let label = if spec.unit.is_empty() { spec.label.to_uppercase() } else { format!("{} ({})", spec.label.to_uppercase(), spec.unit) };
-        d.draw_text(&label, x + 14, y, 14, if i == self.focus { GOLD } else { Color::LIGHTGRAY });
+        let label = if spec.unit.is_empty() {
+            spec.label.to_uppercase()
+        } else {
+            format!("{} ({})", spec.label.to_uppercase(), spec.unit)
+        };
+        d.draw_text(
+            &label,
+            x + 14,
+            y,
+            14,
+            if i == self.focus {
+                GOLD
+            } else {
+                Color::LIGHTGRAY
+            },
+        );
         let rule = spec.rule();
         let rw = d.measure_text(&rule, 11);
         d.draw_text(&rule, x + w - 14 - rw, y + 2, 11, Color::GRAY);
-        button(d, minus(p, designs, i), "-", false, spec.next(value, false).is_some());
-        button(d, plus(p, designs, i), "+", false, spec.next(value, true).is_some());
+        button(
+            d,
+            minus(p, designs, i),
+            "-",
+            false,
+            spec.next(value, false).is_some(),
+        );
+        button(
+            d,
+            plus(p, designs, i),
+            "+",
+            false,
+            spec.next(value, true).is_some(),
+        );
         let text = spec.text(value);
         let tw = d.measure_text(&text, 24);
         d.draw_text(&text, x + w / 2 - tw / 2, y + 16, 24, Color::WHITE);
@@ -154,10 +242,21 @@ impl Configurator {
 
 /// Linha do tempo do ciclo de 720 graus com o instante de ignição de cada cilindro.
 fn timeline(d: &mut RaylibDrawHandle, area: Rectangle, line: &AssemblyLine) {
-    let (px, py, pw, ph) = (area.x as i32, area.y as i32, area.width as i32, area.height as i32);
+    let (px, py, pw, ph) = (
+        area.x as i32,
+        area.y as i32,
+        area.width as i32,
+        area.height as i32,
+    );
     panel(d, area, None);
     let period = line.firing_plan().period_deg as f32;
-    d.draw_text(&format!("FIRINGS OVER {period:.0} DEG"), px + 10, py + 5, 11, Color::GRAY);
+    d.draw_text(
+        &format!("FIRINGS OVER {period:.0} DEG"),
+        px + 10,
+        py + 5,
+        11,
+        Color::GRAY,
+    );
     let (x, w, y) = (px + 24, pw - 48, py + ph - 18);
     d.draw_line(x, y, x + w, y, Color::GRAY);
     for quarter in 0..=4 {

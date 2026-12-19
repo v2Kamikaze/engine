@@ -6,12 +6,10 @@
 //! (`firing_order`); o virabrequim sai dela. No em linha 4, por exemplo, 1-3-4-2 põe o 1 e o 4 na
 //! mesma posição de manivela, com 360° de diferença.
 
-
 mod builder;
 mod design;
 #[cfg(test)]
 mod tests;
-
 
 pub use builder::line_engine;
 pub use design::LineEngine;

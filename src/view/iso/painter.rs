@@ -1,4 +1,7 @@
-use super::{assets::{Assets, Part}, matrix::Mat4};
+use super::{
+    assets::{Assets, Part},
+    matrix::Mat4,
+};
 use crate::ecs::Frame;
 use raylib::prelude::*;
 
@@ -39,7 +42,11 @@ pub fn aim3(d: Vector3) -> Mat4 {
         return Mat4::IDENTITY;
     }
     let tilt = (d.z / len).clamp(-1.0, 1.0).asin();
-    let turn = if d.x.abs() + d.y.abs() < 1e-6 { 0.0 } else { (-d.x).atan2(d.y) };
+    let turn = if d.x.abs() + d.y.abs() < 1e-6 {
+        0.0
+    } else {
+        (-d.x).atan2(d.y)
+    };
     Mat4::rot_x(tilt).then(Mat4::rot_z(turn))
 }
 
@@ -50,7 +57,13 @@ impl<D: RaylibDraw3D> Painter<'_, D> {
         if length < 1e-3 {
             return;
         }
-        self.part(Part::Cylinder, (a + b) * 0.5, aim3(b - a), Vector3::new(diameter, length, diameter), tint);
+        self.part(
+            Part::Cylinder,
+            (a + b) * 0.5,
+            aim3(b - a),
+            Vector3::new(diameter, length, diameter),
+            tint,
+        );
     }
 
     pub fn part(&mut self, part: Part, center: Vector3, rot: Mat4, size: Vector3, tint: Color) {
@@ -64,12 +77,27 @@ impl<D: RaylibDraw3D> Painter<'_, D> {
         if length < 1e-3 {
             return;
         }
-        self.part(part, (a + b) * 0.5, aim(Vector2::new(d.x, d.y)), Vector3::new(width, length, depth), tint);
+        self.part(
+            part,
+            (a + b) * 0.5,
+            aim(Vector2::new(d.x, d.y)),
+            Vector3::new(width, length, depth),
+            tint,
+        );
     }
 
     /// Peça ao longo do eixo de um cilindro, de `h0` a `h1`, deslocada `x` para o lado.
     #[allow(clippy::too_many_arguments)]
-    pub fn along(&mut self, part: Part, f: &Frame, x: f32, (h0, h1): (f32, f32), z: f32, (width, depth): (f32, f32), tint: Color) {
+    pub fn along(
+        &mut self,
+        part: Part,
+        f: &Frame,
+        x: f32,
+        (h0, h1): (f32, f32),
+        z: f32,
+        (width, depth): (f32, f32),
+        tint: Color,
+    ) {
         self.bar(part, at(f, x, h0, z), at(f, x, h1, z), width, depth, tint);
     }
 
@@ -85,14 +113,33 @@ impl<D: RaylibDraw3D> Painter<'_, D> {
         let (a, b) = (at(f, 0.0, h0, z), at(f, 0.0, h1, z));
         let d = b - a;
         let length = Vector2::new(d.x, d.y).length();
-        self.part(Part::HalfTube, (a + b) * 0.5, Mat4::rot_y(turn).then(aim(axis)), Vector3::new(diameter, length, diameter), tint);
+        self.part(
+            Part::HalfTube,
+            (a + b) * 0.5,
+            Mat4::rot_y(turn).then(aim(axis)),
+            Vector3::new(diameter, length, diameter),
+            tint,
+        );
     }
 
     /// Peça redonda ao longo do virabrequim, de `z0` a `z1`, centrada em `c` (ponto do plano).
-    pub fn axle(&mut self, part: Part, c: Vector2, (z0, z1): (f32, f32), diameter: f32, tint: Color) {
+    pub fn axle(
+        &mut self,
+        part: Part,
+        c: Vector2,
+        (z0, z1): (f32, f32),
+        diameter: f32,
+        tint: Color,
+    ) {
         let center = to3d(c, (z0 + z1) * 0.5);
         // -90°: o +y local vira -z e o +z local (a abertura do meio tubo) vira +y, para cima
-        self.part(part, center, Mat4::rot_x(-std::f32::consts::FRAC_PI_2), Vector3::new(diameter, (z1 - z0).abs(), diameter), tint);
+        self.part(
+            part,
+            center,
+            Mat4::rot_x(-std::f32::consts::FRAC_PI_2),
+            Vector3::new(diameter, (z1 - z0).abs(), diameter),
+            tint,
+        );
     }
 }
 
@@ -103,7 +150,15 @@ mod tests {
     /// O +y do modelo vai parar na direção pedida, para qualquer direção.
     #[test]
     fn aim3_points_the_model_axis_along_the_direction() {
-        for d in [(0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 0.0, -1.0), (1.0, 2.0, 3.0), (-3.0, 1.0, -2.0), (0.5, -4.0, 1.0)] {
+        for d in [
+            (0.0, 1.0, 0.0),
+            (1.0, 0.0, 0.0),
+            (0.0, 0.0, 1.0),
+            (0.0, 0.0, -1.0),
+            (1.0, 2.0, 3.0),
+            (-3.0, 1.0, -2.0),
+            (0.5, -4.0, 1.0),
+        ] {
             let d = Vector3::new(d.0, d.1, d.2);
             let m = aim3(d).to_raylib();
             let out = Vector3::new(m.m4, m.m5, m.m6); // a imagem de (0, 1, 0)

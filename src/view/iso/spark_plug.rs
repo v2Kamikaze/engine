@@ -12,7 +12,7 @@
 
 use super::{
     assets::Part,
-    painter::{at, axis_rot, to3d, Painter},
+    painter::{Painter, at, axis_rot, to3d},
 };
 use crate::{
     ecs::{Cylinder, Frame, SparkPlug},
@@ -51,17 +51,34 @@ fn mix(a: Color, b: Color, t: f32) -> Color {
 /// A vela (modelo de voxel, com as cores da própria paleta) e o núcleo da chama no fim da faísca.
 pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
     for plug in world.query::<&SparkPlug>().iter() {
-        let (Ok(f), Ok(c)) = (world.get::<&Frame>(plug.cylinder).map(|f| *f), world.get::<&Cylinder>(plug.cylinder)) else { continue };
+        let (Ok(f), Ok(c)) = (
+            world.get::<&Frame>(plug.cylinder).map(|f| *f),
+            world.get::<&Cylinder>(plug.cylinder),
+        ) else {
+            continue;
+        };
         let (deck, z, x) = (c.deck_h, c.z + plug.z_offset, plug.x);
         let base = deck - plug.tip_depth;
-        p.part(Part::SparkPlug, at(&f, x, base + LENGTH / 2.0, z), axis_rot(&f), Vector3::new(WIDTH, LENGTH, WIDTH), Color::WHITE);
+        p.part(
+            Part::SparkPlug,
+            at(&f, x, base + LENGTH / 2.0, z),
+            axis_rot(&f),
+            Vector3::new(WIDTH, LENGTH, WIDTH),
+            Color::WHITE,
+        );
 
         // no fim da faísca fica o núcleo da chama, que cresce
         let glow = plug.glow;
         if glow > 0.0 && glow < 0.85 {
             let kernel = 3.0 + 9.0 * (1.0 - glow);
             let center = to3d(f.p(x, plug.gap_height(deck)), z);
-            p.d.draw_cube(center, kernel, kernel, kernel, mix(GAS_BURNING, ARC_CORE, glow));
+            p.d.draw_cube(
+                center,
+                kernel,
+                kernel,
+                kernel,
+                mix(GAS_BURNING, ARC_CORE, glow),
+            );
         }
     }
 }
@@ -76,25 +93,55 @@ pub fn draw_sparks<D: RaylibDraw3D>(world: &World, d: &mut D) {
         if glow <= 0.0 {
             continue;
         }
-        let (Ok(f), Ok(c)) = (world.get::<&Frame>(plug.cylinder).map(|f| *f), world.get::<&Cylinder>(plug.cylinder)) else { continue };
+        let (Ok(f), Ok(c)) = (
+            world.get::<&Frame>(plug.cylinder).map(|f| *f),
+            world.get::<&Cylinder>(plug.cylinder),
+        ) else {
+            continue;
+        };
         let (deck, z, x) = (c.deck_h, c.z + plug.z_offset, plug.x);
-        let seed = e.id().wrapping_mul(0x045D_9F3B).wrapping_add(glow.to_bits());
+        let seed = e
+            .id()
+            .wrapping_mul(0x045D_9F3B)
+            .wrapping_add(glow.to_bits());
         let base = deck - plug.tip_depth;
         let end = |h: f32| to3d(f.p(x, h), z);
-        arc(d, end(base + ARC_TOP), end(base + ARC_BOTTOM), glow, seed, 1.0);
+        arc(
+            d,
+            end(base + ARC_TOP),
+            end(base + ARC_BOTTOM),
+            glow,
+            seed,
+            1.0,
+        );
     }
 }
 
 /// O arco entre as pontas dos eletrodos (`top` e `bottom`, no mundo 3D): um zigue-zague de cubos com o contorno azul
 /// por fora do núcleo branco, e um ramo a mais quando a faísca está forte. `seed` muda a forma a cada quadro e
 /// `scale` ajusta o tamanho à vela (1 = a dos pistões).
-pub fn arc<D: RaylibDraw3D>(d: &mut D, top: Vector3, bottom: Vector3, glow: f32, seed: u32, scale: f32) {
+pub fn arc<D: RaylibDraw3D>(
+    d: &mut D,
+    top: Vector3,
+    bottom: Vector3,
+    glow: f32,
+    seed: u32,
+    scale: f32,
+) {
     let steps = 5;
     let mut points = Vec::new();
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
-        let wobble = if i == 0 || i == steps { 0.0 } else { 2.6 * scale };
-        let off = Vector3::new(jitter(seed.wrapping_add(i)), jitter(seed.wrapping_add(25 + i)), jitter(seed.wrapping_add(50 + i))) * wobble;
+        let wobble = if i == 0 || i == steps {
+            0.0
+        } else {
+            2.6 * scale
+        };
+        let off = Vector3::new(
+            jitter(seed.wrapping_add(i)),
+            jitter(seed.wrapping_add(25 + i)),
+            jitter(seed.wrapping_add(50 + i)),
+        ) * wobble;
         points.push(top + (bottom - top) * t + off);
     }
     let size = (1.6 + 1.6 * glow) * scale;
@@ -102,13 +149,23 @@ pub fn arc<D: RaylibDraw3D>(d: &mut D, top: Vector3, bottom: Vector3, glow: f32,
         let n = 3;
         for k in 0..n {
             let q = w[0] + (w[1] - w[0]) * (k as f32 / n as f32);
-            d.draw_cube(q, size + 1.6 * scale, size + 1.6 * scale, size + 1.6 * scale, ARC_EDGE);
+            d.draw_cube(
+                q,
+                size + 1.6 * scale,
+                size + 1.6 * scale,
+                size + 1.6 * scale,
+                ARC_EDGE,
+            );
             d.draw_cube(q, size, size, size, ARC_CORE);
         }
     }
     if glow > 0.6 {
         let mid = points[points.len() / 2];
-        let side = Vector3::new(jitter(seed ^ 0x77) * 7.0, jitter(seed ^ 0x99) * 3.0, jitter(seed ^ 0x55) * 7.0) * scale;
+        let side = Vector3::new(
+            jitter(seed ^ 0x77) * 7.0,
+            jitter(seed ^ 0x99) * 3.0,
+            jitter(seed ^ 0x55) * 7.0,
+        ) * scale;
         for k in 1..=3 {
             d.draw_cube(mid + side * (k as f32 / 3.0), size, size, size, ARC_CORE);
         }

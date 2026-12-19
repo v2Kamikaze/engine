@@ -33,7 +33,11 @@ impl ParamSpec {
     pub fn text(&self, value: i32) -> String {
         match self.scale {
             1 => value.to_string(),
-            s => format!("{:.*}", (s as f32).log10().round() as usize, value as f32 / s as f32),
+            s => format!(
+                "{:.*}",
+                (s as f32).log10().round() as usize,
+                value as f32 / s as f32
+            ),
         }
     }
 
@@ -47,7 +51,9 @@ impl ParamSpec {
 
     pub fn contains(&self, value: i32) -> bool {
         match self.domain {
-            Domain::Range { min, max, step } => (min..=max).contains(&value) && (value - min) % step == 0,
+            Domain::Range { min, max, step } => {
+                (min..=max).contains(&value) && (value - min) % step == 0
+            }
             Domain::Values(values) => values.contains(&value),
         }
     }
@@ -57,15 +63,31 @@ impl ParamSpec {
         if self.contains(value) {
             return Ok(());
         }
-        Err(BuildError::InvalidParam(format!("{design}: {} accepts {} (got {})", self.label, self.rule(), self.text(value))))
+        Err(BuildError::InvalidParam(format!(
+            "{design}: {} accepts {} (got {})",
+            self.label,
+            self.rule(),
+            self.text(value)
+        )))
     }
 
     /// A regra em texto: `4 to 16, step 2` ou `5, 6`.
     pub fn rule(&self) -> String {
         match self.domain {
-            Domain::Range { min, max, step: 1 } => format!("{} to {}", self.text(min), self.text(max)),
-            Domain::Range { min, max, step } => format!("{} to {}, step {}", self.text(min), self.text(max), self.text(step)),
-            Domain::Values(values) => values.iter().map(|&v| self.text(v)).collect::<Vec<_>>().join(", "),
+            Domain::Range { min, max, step: 1 } => {
+                format!("{} to {}", self.text(min), self.text(max))
+            }
+            Domain::Range { min, max, step } => format!(
+                "{} to {}, step {}",
+                self.text(min),
+                self.text(max),
+                self.text(step)
+            ),
+            Domain::Values(values) => values
+                .iter()
+                .map(|&v| self.text(v))
+                .collect::<Vec<_>>()
+                .join(", "),
         }
     }
 
@@ -73,7 +95,11 @@ impl ParamSpec {
     pub fn next(&self, value: i32, up: bool) -> Option<i32> {
         let values = self.values();
         let at = values.iter().position(|&v| v == value)?;
-        if up { values.get(at + 1).copied() } else { at.checked_sub(1).map(|i| values[i]) }
+        if up {
+            values.get(at + 1).copied()
+        } else {
+            at.checked_sub(1).map(|i| values[i])
+        }
     }
 }
 
@@ -89,7 +115,10 @@ impl Params {
 
     /// Valor de `key`. Chave que o motor não declarou é erro de programação.
     pub fn get(&self, key: &str) -> i32 {
-        *self.0.get(key).unwrap_or_else(|| panic!("undeclared parameter: {key}"))
+        *self
+            .0
+            .get(key)
+            .unwrap_or_else(|| panic!("undeclared parameter: {key}"))
     }
 
     pub fn set(&mut self, key: &'static str, value: i32) {

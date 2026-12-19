@@ -9,14 +9,14 @@
 //!
 //! [`VrEngine::block_slots`] e [`BLOCK_PIN_SPACING`] são reaproveitados pelo W, que é feito de dois blocos VR.
 
-mod shared_head;
 mod builder;
 mod design;
+mod shared_head;
 #[cfg(test)]
 mod tests;
 
-pub use shared_head::SharedVrHead;
 pub use builder::vr_engine;
 pub use design::VrEngine;
+pub use shared_head::SharedVrHead;
 
 pub use design::BLOCK_PIN_SPACING;

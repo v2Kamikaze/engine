@@ -1,8 +1,8 @@
 use super::v_engine;
 use crate::{
-    engines::common::{cylinders_param, reciprocating_args, reciprocating_params, Reciprocating},
     assembly::{AssemblyLine, BuildError, EngineDesign, ParamSpec, Params},
     data::EngineTable,
+    engines::common::{Reciprocating, cylinders_param, reciprocating_args, reciprocating_params},
 };
 
 /// Deslocamento entre bancadas que dividem o mesmo moente: aproximadamente a largura de uma

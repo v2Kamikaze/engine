@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    data::{documented, TuneData},
+    data::{TuneData, documented},
     ecu::{PistonSpecs, RotarySpecs},
 };
 
@@ -9,11 +9,27 @@ fn tune() -> Tune {
 }
 
 fn piston(cylinders: usize) -> Specs {
-    Specs::Piston(PistonSpecs { cylinders, bore: 86.0, stroke: 86.0, rod: 140.0, compression: 10.0, boost_kpa: 0.0, sc_kpa: 0.0 })
+    Specs::Piston(PistonSpecs {
+        cylinders,
+        bore: 86.0,
+        stroke: 86.0,
+        rod: 140.0,
+        compression: 10.0,
+        boost_kpa: 0.0,
+        sc_kpa: 0.0,
+    })
 }
 
 fn rotary(rotors: usize) -> Specs {
-    Specs::Rotary(RotarySpecs { rotors, r: 105.0, e: 15.0, width: 80.0, compression: 9.0, boost_kpa: 0.0, sc_kpa: 0.0 })
+    Specs::Rotary(RotarySpecs {
+        rotors,
+        r: 105.0,
+        e: 15.0,
+        width: 80.0,
+        compression: 9.0,
+        boost_kpa: 0.0,
+        sc_kpa: 0.0,
+    })
 }
 
 /// Calibração sem perdas, para conferir as fórmulas contra contas à mão.
@@ -39,7 +55,15 @@ fn ideal() -> Tune {
 /// 1,16124 · 0,002 · 50 ciclos/s = 0,116124 kg/s.
 #[test]
 fn airflow_matches_the_hand_calculation() {
-    let specs = Specs::Piston(PistonSpecs { cylinders: 4, bore: 100.0, stroke: 63.66198, rod: 140.0, compression: 10.0, boost_kpa: 0.0, sc_kpa: 0.0 });
+    let specs = Specs::Piston(PistonSpecs {
+        cylinders: 4,
+        bore: 100.0,
+        stroke: 63.66198,
+        rod: 140.0,
+        compression: 10.0,
+        boost_kpa: 0.0,
+        sc_kpa: 0.0,
+    });
     assert!((specs.displacement_cc() - 2000.0).abs() < 0.5);
     let o = operating_point(&specs, &ideal(), 6000.0, 1.0);
     assert!((o.air_g_s - 116.124).abs() < 0.2, "{}", o.air_g_s);
@@ -88,7 +112,10 @@ fn one_horsepower_is_745_7_watts() {
 /// Dobrar os cilindros (mesma medida) dobra torque e potência: tudo é proporcional ao volume.
 #[test]
 fn torque_scales_with_the_number_of_cylinders() {
-    let (a, b) = (operating_point(&piston(4), &tune(), 4500.0, 1.0), operating_point(&piston(8), &tune(), 4500.0, 1.0));
+    let (a, b) = (
+        operating_point(&piston(4), &tune(), 4500.0, 1.0),
+        operating_point(&piston(8), &tune(), 4500.0, 1.0),
+    );
     assert!((b.torque_nm / a.torque_nm - 2.0).abs() < 1e-4);
     assert!((b.power_kw / a.power_kw - 2.0).abs() < 1e-4);
     assert!((b.air_g_s / a.air_g_s - 2.0).abs() < 1e-4);
@@ -98,9 +125,23 @@ fn torque_scales_with_the_number_of_cylinders() {
 fn a_larger_bore_or_stroke_gives_more_torque() {
     let t = tune();
     let base = operating_point(&piston(4), &t, 4500.0, 1.0).torque_nm;
-    let Specs::Piston(p) = piston(4) else { unreachable!() };
-    let wide = operating_point(&Specs::Piston(PistonSpecs { bore: 90.0, ..p }), &t, 4500.0, 1.0).torque_nm;
-    let long = operating_point(&Specs::Piston(PistonSpecs { stroke: 90.0, ..p }), &t, 4500.0, 1.0).torque_nm;
+    let Specs::Piston(p) = piston(4) else {
+        unreachable!()
+    };
+    let wide = operating_point(
+        &Specs::Piston(PistonSpecs { bore: 90.0, ..p }),
+        &t,
+        4500.0,
+        1.0,
+    )
+    .torque_nm;
+    let long = operating_point(
+        &Specs::Piston(PistonSpecs { stroke: 90.0, ..p }),
+        &t,
+        4500.0,
+        1.0,
+    )
+    .torque_nm;
     assert!(wide > base && long > base);
 }
 
@@ -108,17 +149,37 @@ fn a_larger_bore_or_stroke_gives_more_torque() {
 #[test]
 fn the_rod_length_does_not_change_torque() {
     let t = tune();
-    let Specs::Piston(p) = piston(4) else { unreachable!() };
+    let Specs::Piston(p) = piston(4) else {
+        unreachable!()
+    };
     let a = operating_point(&Specs::Piston(p), &t, 4500.0, 1.0);
-    let b = operating_point(&Specs::Piston(PistonSpecs { rod: 170.0, ..p }), &t, 4500.0, 1.0);
+    let b = operating_point(
+        &Specs::Piston(PistonSpecs { rod: 170.0, ..p }),
+        &t,
+        4500.0,
+        1.0,
+    );
     assert_eq!(a.torque_nm, b.torque_nm);
 }
 
 #[test]
 fn higher_compression_gives_more_torque() {
     let t = tune();
-    let Specs::Piston(p) = piston(4) else { unreachable!() };
-    let torque = |cr| operating_point(&Specs::Piston(PistonSpecs { compression: cr, ..p }), &t, 4500.0, 1.0).torque_nm;
+    let Specs::Piston(p) = piston(4) else {
+        unreachable!()
+    };
+    let torque = |cr| {
+        operating_point(
+            &Specs::Piston(PistonSpecs {
+                compression: cr,
+                ..p
+            }),
+            &t,
+            4500.0,
+            1.0,
+        )
+        .torque_nm
+    };
     assert!(torque(8.0) < torque(10.0) && torque(10.0) < torque(14.0));
 }
 
@@ -130,7 +191,12 @@ fn closing_the_throttle_lowers_manifold_pressure_and_torque() {
     let mut last = operating_point(&specs, &t, 3000.0, 1.0);
     for step in (0..10).rev() {
         let o = operating_point(&specs, &t, 3000.0, step as f32 / 10.0);
-        assert!(o.map_kpa < last.map_kpa && o.air_g_s < last.air_g_s && o.torque_nm < last.torque_nm && o.pmep_kpa > last.pmep_kpa);
+        assert!(
+            o.map_kpa < last.map_kpa
+                && o.air_g_s < last.air_g_s
+                && o.torque_nm < last.torque_nm
+                && o.pmep_kpa > last.pmep_kpa
+        );
         last = o;
     }
     // sem borboleta, o motor freia (torque negativo)
@@ -145,9 +211,21 @@ fn the_curve_has_interior_peaks() {
     for specs in [piston(4), piston(8), rotary(2)] {
         let c = curve(&specs, &t, 1.0, 800.0, 7000.0, 63);
         let (tq, pw) = peaks(&c).unwrap();
-        assert!(tq.rpm > 800.0 && tq.rpm < 7000.0, "{specs:?}: torque peak at {}", tq.rpm);
-        assert!(pw.rpm > tq.rpm, "{specs:?}: power peak {} before torque peak {}", pw.rpm, tq.rpm);
-        assert!(c.iter().all(|o| o.torque_nm > 0.0), "{specs:?}: negative torque at WOT");
+        assert!(
+            tq.rpm > 800.0 && tq.rpm < 7000.0,
+            "{specs:?}: torque peak at {}",
+            tq.rpm
+        );
+        assert!(
+            pw.rpm > tq.rpm,
+            "{specs:?}: power peak {} before torque peak {}",
+            pw.rpm,
+            tq.rpm
+        );
+        assert!(
+            c.iter().all(|o| o.torque_nm > 0.0),
+            "{specs:?}: negative torque at WOT"
+        );
     }
 }
 
@@ -166,7 +244,9 @@ fn the_default_model_stays_in_a_plausible_range() {
 
 fn leaf_keys(prefix: &str, value: &toml::Value, out: &mut Vec<String>) {
     match value {
-        toml::Value::Table(t) => t.iter().for_each(|(k, v)| leaf_keys(&format!("{prefix}.{k}"), v, out)),
+        toml::Value::Table(t) => t
+            .iter()
+            .for_each(|(k, v)| leaf_keys(&format!("{prefix}.{k}"), v, out)),
         _ => out.push(prefix.to_string()),
     }
 }
@@ -182,11 +262,24 @@ fn every_tune_number_has_a_provenance() {
     }
     let documented = documented();
     for key in &keys {
-        let why = documented.get(key).unwrap_or_else(|| panic!("{key} has no provenance"));
-        assert!(["source:", "model:", "memory:"].iter().any(|p| why.starts_with(p)), "{key}: '{why}'");
+        let why = documented
+            .get(key)
+            .unwrap_or_else(|| panic!("{key} has no provenance"));
+        assert!(
+            ["source:", "model:", "memory:"]
+                .iter()
+                .any(|p| why.starts_with(p)),
+            "{key}: '{why}'"
+        );
     }
-    for key in documented.keys().filter(|k| sections.iter().any(|s| k.starts_with(&format!("{s}.")))) {
-        assert!(keys.contains(key), "provenance for {key}, which is not in the tune");
+    for key in documented
+        .keys()
+        .filter(|k| sections.iter().any(|s| k.starts_with(&format!("{s}."))))
+    {
+        assert!(
+            keys.contains(key),
+            "provenance for {key}, which is not in the tune"
+        );
     }
 }
 
@@ -211,9 +304,17 @@ fn boost_matches_the_hand_calculation() {
     let specs = turbo(piston(4), 100.0);
     let o = operating_point(&specs, &t, 6000.0, 1.0);
     assert!((o.map_kpa - 200.0).abs() < 1e-3 && (o.boost_kpa - 100.0).abs() < 1e-3);
-    assert!((o.charge_temp_k - 365.70).abs() < 0.05, "{}", o.charge_temp_k);
+    assert!(
+        (o.charge_temp_k - 365.70).abs() < 0.05,
+        "{}",
+        o.charge_temp_k
+    );
     let v = specs.displacement_cc() * 1e-6;
-    assert!((o.air_g_s - 1.9053 * v * 50.0 * 1000.0).abs() < 0.2, "{}", o.air_g_s);
+    assert!(
+        (o.air_g_s - 1.9053 * v * 50.0 * 1000.0).abs() < 0.2,
+        "{}",
+        o.air_g_s
+    );
     // sem perdas de contrapressão
     assert!(o.pmep_kpa.abs() < 1e-3);
 }
@@ -223,9 +324,16 @@ fn the_turbo_spools_up_with_rpm_and_closes_with_the_throttle() {
     let t = tune();
     let specs = turbo(piston(4), 100.0);
     let (start, full) = (t.turbo.spool_start_rpm, t.turbo.spool_full_rpm);
-    assert_eq!(operating_point(&specs, &t, start - 100.0, 1.0).boost_kpa, 0.0);
+    assert_eq!(
+        operating_point(&specs, &t, start - 100.0, 1.0).boost_kpa,
+        0.0
+    );
     let at_full = operating_point(&specs, &t, full + 100.0, 1.0);
-    assert!((at_full.boost_kpa - 100.0).abs() < 1e-2, "{}", at_full.boost_kpa);
+    assert!(
+        (at_full.boost_kpa - 100.0).abs() < 1e-2,
+        "{}",
+        at_full.boost_kpa
+    );
     let mut last = 0.0;
     for rpm in (800..=7000).step_by(100) {
         let b = operating_point(&specs, &t, rpm as f32, 1.0).boost_kpa;
@@ -241,7 +349,11 @@ fn the_turbo_adds_torque_only_once_it_blows() {
     let t = tune();
     let (na, boosted) = (piston(4), turbo(piston(4), 100.0));
     let torque = |s: &Specs, rpm| operating_point(s, &t, rpm, 1.0).torque_nm;
-    assert_eq!(torque(&na, 2000.0), torque(&boosted, 2000.0), "no boost below the spool-up speed");
+    assert_eq!(
+        torque(&na, 2000.0),
+        torque(&boosted, 2000.0),
+        "no boost below the spool-up speed"
+    );
     assert!(torque(&boosted, 5000.0) > 1.3 * torque(&na, 5000.0));
     // mais pressão, mais torque, e o ar fica mais quente que o ambiente
     assert!(torque(&turbo(piston(4), 150.0), 5000.0) > torque(&boosted, 5000.0));
@@ -254,10 +366,29 @@ fn the_turbo_adds_torque_only_once_it_blows() {
 #[test]
 fn boost_costs_more_efficiency_at_higher_compression() {
     let t = tune();
-    let Specs::Piston(p) = piston(4) else { unreachable!() };
+    let Specs::Piston(p) = piston(4) else {
+        unreachable!()
+    };
     let gain = |cr| {
-        let na = operating_point(&Specs::Piston(PistonSpecs { compression: cr, ..p }), &t, 5000.0, 1.0);
-        let tb = operating_point(&Specs::Piston(PistonSpecs { compression: cr, boost_kpa: 100.0, ..p }), &t, 5000.0, 1.0);
+        let na = operating_point(
+            &Specs::Piston(PistonSpecs {
+                compression: cr,
+                ..p
+            }),
+            &t,
+            5000.0,
+            1.0,
+        );
+        let tb = operating_point(
+            &Specs::Piston(PistonSpecs {
+                compression: cr,
+                boost_kpa: 100.0,
+                ..p
+            }),
+            &t,
+            5000.0,
+            1.0,
+        );
         tb.imep_kpa / na.imep_kpa
     };
     assert!(gain(14.0) < gain(8.0));
@@ -267,7 +398,10 @@ fn boost_costs_more_efficiency_at_higher_compression() {
 fn the_rotary_takes_a_turbo_too() {
     let t = tune();
     let (na, boosted) = (rotary(2), turbo(rotary(2), 80.0));
-    let (a, b) = (operating_point(&na, &t, 6000.0, 1.0), operating_point(&boosted, &t, 6000.0, 1.0));
+    let (a, b) = (
+        operating_point(&na, &t, 6000.0, 1.0),
+        operating_point(&boosted, &t, 6000.0, 1.0),
+    );
     assert!(b.torque_nm > 1.3 * a.torque_nm && (b.boost_kpa - 80.0).abs() < 1e-2);
 }
 
@@ -290,12 +424,24 @@ fn the_supercharger_matches_the_hand_calculation() {
     let specs = blown(piston(4), 50.0);
     let o = operating_point(&specs, &t, 6000.0, 1.0);
     assert!((o.map_kpa - 150.0).abs() < 1e-3 && (o.boost_kpa - 50.0).abs() < 1e-3);
-    assert!((o.charge_temp_k - 336.85).abs() < 0.05, "{}", o.charge_temp_k);
+    assert!(
+        (o.charge_temp_k - 336.85).abs() < 0.05,
+        "{}",
+        o.charge_temp_k
+    );
     let rho = 150_000.0 / (287.05 * 336.85);
     let air_kg_s = rho * 1.996e-3 * 50.0; // ve = 1, 50 ciclos/s a 6000 RPM
-    assert!((o.air_g_s / 1000.0 - air_kg_s).abs() < 1e-3, "{}", o.air_g_s);
+    assert!(
+        (o.air_g_s / 1000.0 - air_kg_s).abs() < 1e-3,
+        "{}",
+        o.air_g_s
+    );
     let expected_kw = air_kg_s * 1004.675 * 300.0 * (1.12282 - 1.0) / 1000.0;
-    assert!((o.sc_power_kw - expected_kw).abs() < 0.1, "{} kW vs {expected_kw}", o.sc_power_kw);
+    assert!(
+        (o.sc_power_kw - expected_kw).abs() < 0.1,
+        "{} kW vs {expected_kw}",
+        o.sc_power_kw
+    );
     // o turbo não entra, e o escape fica na atmosfera: o coletor acima dela empurra os pistões (bombeamento a favor)
     assert!(o.turbo_boost_kpa.abs() < 1e-3);
     assert!((o.pmep_kpa + 50.0).abs() < 1e-3, "{}", o.pmep_kpa);
@@ -313,7 +459,9 @@ fn the_supercharger_blows_from_idle_without_lag() {
     assert!(at(&sc, 1500.0).torque_nm > at(&tb, 1500.0).torque_nm);
     // e sem contrapressão: o escape fica na atmosfera, então o bombeamento é atmosfera - coletor
     let o = at(&sc, 5000.0);
-    assert!((o.pmep_kpa - (t.shared.ambient_kpa - o.map_kpa)).abs() < 1e-3 && o.turbo_boost_kpa == 0.0);
+    assert!(
+        (o.pmep_kpa - (t.shared.ambient_kpa - o.map_kpa)).abs() < 1e-3 && o.turbo_boost_kpa == 0.0
+    );
 }
 
 /// O supercharger sai do eixo: o torque ganho é menor que o que o ar a mais daria, e o desconto aparece
@@ -360,21 +508,37 @@ fn turbo_and_supercharger_multiply() {
     let o = operating_point(&both, &t, 5000.0, 1.0);
     assert!((o.map_kpa - 300.0).abs() < 1e-2, "{}", o.map_kpa);
     // o turbo responde pelo primeiro estágio (a pressão que o supercharger recebe, 200 kPa)
-    assert!((o.turbo_boost_kpa - 100.0).abs() < 1e-2, "{}", o.turbo_boost_kpa);
+    assert!(
+        (o.turbo_boost_kpa - 100.0).abs() < 1e-2,
+        "{}",
+        o.turbo_boost_kpa
+    );
     let low = operating_point(&both, &t, 500.0, 1.0);
-    assert!((low.map_kpa - 150.0).abs() < 1e-2 && low.turbo_boost_kpa.abs() < 1e-3, "{} {}", low.map_kpa, low.turbo_boost_kpa);
+    assert!(
+        (low.map_kpa - 150.0).abs() < 1e-2 && low.turbo_boost_kpa.abs() < 1e-3,
+        "{} {}",
+        low.map_kpa,
+        low.turbo_boost_kpa
+    );
 }
 
 /// Os dois juntos rendem mais que o turbo sozinho em toda a faixa, e mais que o supercharger quando o turbo sopra.
 #[test]
 fn twincharging_beats_either_charger_alone() {
     let t = tune();
-    let (tb, sc, both) = (turbo(piston(4), 60.0), blown(piston(4), 60.0), blown(turbo(piston(4), 60.0), 60.0));
+    let (tb, sc, both) = (
+        turbo(piston(4), 60.0),
+        blown(piston(4), 60.0),
+        blown(turbo(piston(4), 60.0), 60.0),
+    );
     for rpm in (1000..=7000).step_by(500) {
         let r = rpm as f32;
         let torque = |s: &Specs| operating_point(s, &t, r, 1.0).torque_nm;
         // abaixo do giro do turbo só o supercharger sopra: os dois juntos igualam o supercharger
-        assert!(torque(&both) >= torque(&sc) - 1e-3 && torque(&both) > torque(&tb), "{rpm}");
+        assert!(
+            torque(&both) >= torque(&sc) - 1e-3 && torque(&both) > torque(&tb),
+            "{rpm}"
+        );
         if rpm >= 4000 {
             assert!(torque(&both) > torque(&sc), "{rpm}");
         }
@@ -388,7 +552,10 @@ fn twincharging_beats_either_charger_alone() {
 fn the_rotary_takes_a_supercharger_too() {
     let t = tune();
     let (na, sc) = (rotary(2), blown(rotary(2), 60.0));
-    let (a, b) = (operating_point(&na, &t, 3000.0, 1.0), operating_point(&sc, &t, 3000.0, 1.0));
+    let (a, b) = (
+        operating_point(&na, &t, 3000.0, 1.0),
+        operating_point(&sc, &t, 3000.0, 1.0),
+    );
     assert!(b.torque_nm > 1.2 * a.torque_nm && b.sc_power_kw > 0.0);
 }
 
@@ -406,8 +573,24 @@ fn a_stopped_engine_has_finite_numbers() {
         for rpm in [0.0, 1.0, 50.0] {
             for throttle in [0.0, 1.0] {
                 let o = operating_point(s, &t, rpm, throttle);
-                let values = [o.ve, o.map_kpa, o.charge_temp_k, o.sc_power_kw, o.air_g_s, o.fuel_g_s, o.imep_kpa, o.pmep_kpa, o.fmep_kpa, o.bmep_kpa, o.torque_nm, o.power_kw];
-                assert!(values.iter().all(|v| v.is_finite()), "{rpm} rpm, borboleta {throttle}: {o:?}");
+                let values = [
+                    o.ve,
+                    o.map_kpa,
+                    o.charge_temp_k,
+                    o.sc_power_kw,
+                    o.air_g_s,
+                    o.fuel_g_s,
+                    o.imep_kpa,
+                    o.pmep_kpa,
+                    o.fmep_kpa,
+                    o.bmep_kpa,
+                    o.torque_nm,
+                    o.power_kw,
+                ];
+                assert!(
+                    values.iter().all(|v| v.is_finite()),
+                    "{rpm} rpm, borboleta {throttle}: {o:?}"
+                );
             }
         }
     }

@@ -75,12 +75,17 @@ impl RotorShape {
 
     /// Ponto da carcaça, relativo ao eixo, no parâmetro `u`.
     pub fn housing_point(&self, u: f32) -> Vector2 {
-        Vector2::new(self.r * u.cos() + self.e * (3.0 * u).cos(), self.r * u.sin() + self.e * (3.0 * u).sin())
+        Vector2::new(
+            self.r * u.cos() + self.e * (3.0 * u).cos(),
+            self.r * u.sin() + self.e * (3.0 * u).sin(),
+        )
     }
 
     /// A carcaça inteira, `n` pontos.
     pub fn housing_outline(&self, n: usize) -> Vec<Vector2> {
-        (0..n).map(|i| self.housing_point(TAU * i as f32 / n as f32)).collect()
+        (0..n)
+            .map(|i| self.housing_point(TAU * i as f32 / n as f32))
+            .collect()
     }
 
     /// Apex `j` de um rotor com centro `center` (relativo ao eixo) girado `alpha`.
@@ -100,7 +105,10 @@ impl RotorShape {
         let chord = (b - a).length();
         let radius = (chord * chord / 4.0 + self.sagitta * self.sagitta) / (2.0 * self.sagitta);
         let arc_center = mid + out * (self.sagitta - radius);
-        let (g0, g1) = ((a.y - arc_center.y).atan2(a.x - arc_center.x), (b.y - arc_center.y).atan2(b.x - arc_center.x));
+        let (g0, g1) = (
+            (a.y - arc_center.y).atan2(a.x - arc_center.x),
+            (b.y - arc_center.y).atan2(b.x - arc_center.x),
+        );
         let sweep = (g1 - g0 + std::f32::consts::PI).rem_euclid(TAU) - std::f32::consts::PI;
         let g = g0 + sweep * s;
         arc_center + Vector2::new(g.cos(), g.sin()) * radius
@@ -108,25 +116,50 @@ impl RotorShape {
 
     /// A face `k`, de um apex ao outro, com `n + 1` pontos.
     pub fn flank(&self, center: Vector2, alpha: f32, k: usize, n: usize) -> Vec<Vector2> {
-        (0..=n).map(|i| self.flank_point(center, alpha, k, i as f32 / n as f32)).collect()
+        (0..=n)
+            .map(|i| self.flank_point(center, alpha, k, i as f32 / n as f32))
+            .collect()
     }
 
     /// O contorno do rotor: as três faces em sequência (sem repetir os apexes).
     pub fn rotor_outline(&self, center: Vector2, alpha: f32, n: usize) -> Vec<Vector2> {
-        (0..3).flat_map(|k| self.flank(center, alpha, k, n).into_iter().take(n)).collect()
+        (0..3)
+            .flat_map(|k| self.flank(center, alpha, k, n).into_iter().take(n))
+            .collect()
     }
 
     /// A câmara da face `k`: de um lado o arco da carcaça entre os apexes, do outro a face do
     /// rotor. Devolve os dois lados com o mesmo número de pontos (`n + 1`), de um apex ao outro.
-    pub fn chamber_sides(&self, origin: Vector2, center: Vector2, alpha: f32, k: usize, n: usize) -> (Vec<Vector2>, Vec<Vector2>) {
+    pub fn chamber_sides(
+        &self,
+        origin: Vector2,
+        center: Vector2,
+        alpha: f32,
+        k: usize,
+        n: usize,
+    ) -> (Vec<Vector2>, Vec<Vector2>) {
         let u0 = alpha + TAU / 3.0 * k as f32;
-        let housing = (0..=n).map(|i| origin + self.housing_point(u0 + TAU / 3.0 * i as f32 / n as f32)).collect();
-        let flank = self.flank(center, alpha, k, n).into_iter().map(|p| origin + p).collect();
+        let housing = (0..=n)
+            .map(|i| origin + self.housing_point(u0 + TAU / 3.0 * i as f32 / n as f32))
+            .collect();
+        let flank = self
+            .flank(center, alpha, k, n)
+            .into_iter()
+            .map(|p| origin + p)
+            .collect();
         (housing, flank)
     }
 
     /// Ponto dentro da câmara da face `k`: `s` vai de um apex ao outro e `t` da carcaça (0) à face do rotor (1).
-    pub fn chamber_point(&self, origin: Vector2, center: Vector2, alpha: f32, k: usize, s: f32, t: f32) -> Vector2 {
+    pub fn chamber_point(
+        &self,
+        origin: Vector2,
+        center: Vector2,
+        alpha: f32,
+        k: usize,
+        s: f32,
+        t: f32,
+    ) -> Vector2 {
         let housing = origin + self.housing_point(alpha + TAU / 3.0 * (k as f32 + s));
         let flank = origin + self.flank_point(center, alpha, k, s);
         housing + (flank - housing) * t
@@ -136,7 +169,10 @@ impl RotorShape {
     /// tamanho)`. É o que alinha um modelo desenhado com o centro do rotor na origem.
     pub fn local_bounds(&self) -> (Vector2, Vector2) {
         let pts = self.rotor_outline(Vector2::zero(), std::f32::consts::FRAC_PI_2, 32);
-        let (mut lo, mut hi) = (Vector2::new(f32::MAX, f32::MAX), Vector2::new(f32::MIN, f32::MIN));
+        let (mut lo, mut hi) = (
+            Vector2::new(f32::MAX, f32::MAX),
+            Vector2::new(f32::MIN, f32::MIN),
+        );
         for p in pts {
             lo = Vector2::new(lo.x.min(p.x), lo.y.min(p.y));
             hi = Vector2::new(hi.x.max(p.x), hi.y.max(p.y));

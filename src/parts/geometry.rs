@@ -4,8 +4,8 @@
 //! catálogo partem da geometria padrão para serem comparáveis lado a lado. Um motor com outro
 //! tipo de mecanismo (rotativo, por exemplo) não usa isto: monta as próprias peças.
 
-use crate::ecu::PistonSpecs;
 use super::{CrankSpec, CrankcaseSpec, CylinderSpec, PistonSpec};
+use crate::ecu::PistonSpecs;
 
 /// Distância entre moentes ao longo do eixo (vista isométrica), em um motor em linha.
 pub const PIN_SPACING: f32 = 100.0;
@@ -30,7 +30,15 @@ pub struct Geometry {
 
 impl Geometry {
     pub const fn standard() -> Self {
-        Self { bore: 78.0, throw_radius: 38.0, rod: 130.0, clearance: 26.0, compression: 10.0, boost_kpa: 0.0, sc_kpa: 0.0 }
+        Self {
+            bore: 78.0,
+            throw_radius: 38.0,
+            rod: 130.0,
+            clearance: 26.0,
+            compression: 10.0,
+            boost_kpa: 0.0,
+            sc_kpa: 0.0,
+        }
     }
 
     pub fn with_bore(mut self, bore: f32) -> Self {
@@ -66,7 +74,15 @@ impl Geometry {
 
     /// As medidas que a ECU usa, para `cylinders` cilindros.
     pub fn specs(&self, cylinders: usize) -> PistonSpecs {
-        PistonSpecs { cylinders, bore: self.bore, stroke: self.stroke(), rod: self.rod, compression: self.compression, boost_kpa: self.boost_kpa, sc_kpa: self.sc_kpa }
+        PistonSpecs {
+            cylinders,
+            bore: self.bore,
+            stroke: self.stroke(),
+            rod: self.rod,
+            compression: self.compression,
+            boost_kpa: self.boost_kpa,
+            sc_kpa: self.sc_kpa,
+        }
     }
 
     pub fn stroke(&self) -> f32 {
@@ -75,7 +91,13 @@ impl Geometry {
 
     /// Cilindro inclinado `angle_deg` da vertical.
     pub fn cylinder(&self, angle_deg: f32) -> CylinderSpec {
-        CylinderSpec::new(angle_deg, self.bore, self.throw_radius, self.rod, self.clearance)
+        CylinderSpec::new(
+            angle_deg,
+            self.bore,
+            self.throw_radius,
+            self.rod,
+            self.clearance,
+        )
     }
 
     /// Virabrequim com discos e cárter (`disc`) ou eixo invisível.
@@ -84,12 +106,17 @@ impl Geometry {
             throw_radius: self.throw_radius,
             disc_radius: disc.then_some(62.0),
             pin_spacing,
-            case: disc.then_some(CrankcaseSpec { radius: 80.0, wall: 12.0 }),
+            case: disc.then_some(CrankcaseSpec {
+                radius: 80.0,
+                wall: 12.0,
+            }),
         }
     }
 
     pub fn piston(&self) -> PistonSpec {
-        PistonSpec { rod_length: self.rod }
+        PistonSpec {
+            rod_length: self.rod,
+        }
     }
 }
 

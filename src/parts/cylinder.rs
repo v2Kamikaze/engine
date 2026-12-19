@@ -15,8 +15,19 @@ pub struct CylinderSpec {
 
 impl CylinderSpec {
     /// `deck_h` = curso/2 + biela + folga no PMS.
-    pub fn new(angle_deg: f32, bore: f32, throw_radius: f32, rod_length: f32, clearance: f32) -> Self {
-        Self { angle_deg, bore, deck_h: throw_radius + rod_length + clearance, z_offset: 0.0 }
+    pub fn new(
+        angle_deg: f32,
+        bore: f32,
+        throw_radius: f32,
+        rod_length: f32,
+        clearance: f32,
+    ) -> Self {
+        Self {
+            angle_deg,
+            bore,
+            deck_h: throw_radius + rod_length + clearance,
+            z_offset: 0.0,
+        }
     }
 
     pub fn with_z_offset(mut self, z_offset: f32) -> Self {
@@ -25,7 +36,14 @@ impl CylinderSpec {
     }
 
     /// `cycle_offset_deg`: 0 ou uma volta inteira, definido pela regra de ignição (`firing/`).
-    pub fn spawn(&self, world: &mut World, origin: Vector2, pin: Entity, cycle: Cycle, cycle_offset_deg: f64) -> Entity {
+    pub fn spawn(
+        &self,
+        world: &mut World,
+        origin: Vector2,
+        pin: Entity,
+        cycle: Cycle,
+        cycle_offset_deg: f64,
+    ) -> Entity {
         let z = world.get::<&CrankPin>(pin).map(|p| p.z).unwrap_or(0.0) + self.z_offset;
         world.spawn((
             Frame::new(origin, self.angle_deg),

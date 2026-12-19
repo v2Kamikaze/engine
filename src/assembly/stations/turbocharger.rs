@@ -23,7 +23,12 @@ impl Station for TurbochargerStation {
     }
 
     fn run(&self, ctx: &mut BuildContext) -> Result<(), BuildError> {
-        ctx.world.spawn((Turbocharger { scale: self.scale, gap: self.gap, angle: 0.0, speed_rpm: 0.0 },));
+        ctx.world.spawn((Turbocharger {
+            scale: self.scale,
+            gap: self.gap,
+            angle: 0.0,
+            speed_rpm: 0.0,
+        },));
         Ok(())
     }
 }

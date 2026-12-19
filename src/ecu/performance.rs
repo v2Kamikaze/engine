@@ -117,15 +117,25 @@ pub fn operating_point(specs: &Specs, tune: &Tune, rpm: f32, throttle: f32) -> O
     let cycles_per_s = rpm / 60.0 / revs;
 
     let (t, sc) = (&tune.turbo, &tune.supercharger);
-    let closed_kpa = (s.idle_map_kpa * super::revs::IDLE / rpm.max(1.0)).clamp(s.min_map_kpa, s.idle_map_kpa);
+    let closed_kpa =
+        (s.idle_map_kpa * super::revs::IDLE / rpm.max(1.0)).clamp(s.min_map_kpa, s.idle_map_kpa);
     // com turbo, a borboleta toda aberta sobe do coletor aspirado até a pressão pedida, conforme o turbo gira
     let spool = {
-        let x = ((rpm - t.spool_start_rpm) / (t.spool_full_rpm - t.spool_start_rpm)).clamp(0.0, 1.0);
+        let x =
+            ((rpm - t.spool_start_rpm) / (t.spool_full_rpm - t.spool_start_rpm)).clamp(0.0, 1.0);
         x * x * (3.0 - 2.0 * x)
     };
-    let turbo_wot_kpa = if specs.boost_kpa() > 0.0 { s.wot_map_kpa + (s.ambient_kpa + specs.boost_kpa() - s.wot_map_kpa) * spool } else { s.wot_map_kpa };
+    let turbo_wot_kpa = if specs.boost_kpa() > 0.0 {
+        s.wot_map_kpa + (s.ambient_kpa + specs.boost_kpa() - s.wot_map_kpa) * spool
+    } else {
+        s.wot_map_kpa
+    };
     // o supercharger vem depois do turbo (em série) e multiplica a pressão que recebe; é do eixo, então não tem atraso
-    let sc_ratio = if specs.sc_kpa() > 0.0 { (s.ambient_kpa + specs.sc_kpa()) / s.ambient_kpa } else { 1.0 };
+    let sc_ratio = if specs.sc_kpa() > 0.0 {
+        (s.ambient_kpa + specs.sc_kpa()) / s.ambient_kpa
+    } else {
+        1.0
+    };
     let wot_kpa = turbo_wot_kpa * sc_ratio;
     let map_kpa = closed_kpa + (wot_kpa - closed_kpa) * throttle;
     let pressure_ratio = (map_kpa / s.ambient_kpa).max(1.0);
@@ -134,7 +144,8 @@ pub fn operating_point(specs: &Specs, tune: &Tune, rpm: f32, throttle: f32) -> O
     let turbo_pr = pressure_ratio / sc_pr;
     // cada compressor aquece o ar na sua vez; o intercooler devolve parte do total
     let exponent = (t.air_gamma - 1.0) / t.air_gamma;
-    let turbo_hot_k = s.intake_temp_k * (1.0 + (turbo_pr.powf(exponent) - 1.0) / t.compressor_efficiency);
+    let turbo_hot_k =
+        s.intake_temp_k * (1.0 + (turbo_pr.powf(exponent) - 1.0) / t.compressor_efficiency);
     let hot_k = turbo_hot_k * (1.0 + (sc_pr.powf(exponent) - 1.0) / sc.isentropic_efficiency);
     let charge_temp_k = hot_k - t.intercooler_effectiveness * (hot_k - s.intake_temp_k);
     let ve = volumetric_efficiency(k, rpm);
@@ -144,7 +155,8 @@ pub fn operating_point(specs: &Specs, tune: &Tune, rpm: f32, throttle: f32) -> O
     let fuel_per_cycle = air_per_cycle / (s.stoich_afr * lambda);
 
     // a detonação tira rendimento quanto mais a pressão no fim da compressão passa da do aspirado
-    let knock = (1.0 - t.knock_slope * specs.compression() * (pressure_ratio - 1.0)).max(t.knock_floor);
+    let knock =
+        (1.0 - t.knock_slope * specs.compression() * (pressure_ratio - 1.0)).max(t.knock_floor);
     let otto = 1.0 - specs.compression().powf(1.0 - s.gamma);
     let work = k.efficiency_factor * knock * otto * fuel_per_cycle * s.lhv_mj_per_kg * 1e6; // J por ciclo
     let imep_kpa = work / volume / 1000.0;
@@ -153,7 +165,9 @@ pub fn operating_point(specs: &Specs, tune: &Tune, rpm: f32, throttle: f32) -> O
     let pmep_kpa = exhaust_kpa - map_kpa;
     // o supercharger gasta potência do eixo: `m · cp · T_entrada · (PR^((γ-1)/γ) - 1) / (η_s · η_transmissão)`
     let cp = s.gas_constant * t.air_gamma / (t.air_gamma - 1.0);
-    let sc_shaft_w = air_per_cycle * cycles_per_s * cp * turbo_hot_k * (sc_pr.powf(exponent) - 1.0) / sc.isentropic_efficiency / sc.drive_efficiency;
+    let sc_shaft_w = air_per_cycle * cycles_per_s * cp * turbo_hot_k * (sc_pr.powf(exponent) - 1.0)
+        / sc.isentropic_efficiency
+        / sc.drive_efficiency;
     let sc_mep_kpa = sc_shaft_w / cycles_per_s / volume / 1000.0;
     let v = friction_speed(specs, rpm);
     let fmep_kpa = k.friction_a + k.friction_b * v + k.friction_c * v * v;
@@ -183,9 +197,25 @@ pub fn operating_point(specs: &Specs, tune: &Tune, rpm: f32, throttle: f32) -> O
 }
 
 /// A curva de `from` a `to` RPM em `n` pontos (n >= 2).
-pub fn curve(specs: &Specs, tune: &Tune, throttle: f32, from: f32, to: f32, n: usize) -> Vec<Operating> {
+pub fn curve(
+    specs: &Specs,
+    tune: &Tune,
+    throttle: f32,
+    from: f32,
+    to: f32,
+    n: usize,
+) -> Vec<Operating> {
     let n = n.max(2);
-    (0..n).map(|i| operating_point(specs, tune, from + (to - from) * i as f32 / (n - 1) as f32, throttle)).collect()
+    (0..n)
+        .map(|i| {
+            operating_point(
+                specs,
+                tune,
+                from + (to - from) * i as f32 / (n - 1) as f32,
+                throttle,
+            )
+        })
+        .collect()
 }
 
 /// Os pontos de torque máximo e de potência máxima de uma curva.

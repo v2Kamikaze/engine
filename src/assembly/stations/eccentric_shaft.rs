@@ -28,7 +28,11 @@ impl Station for EccentricShaftStation {
 
     fn run(&self, ctx: &mut BuildContext) -> Result<(), BuildError> {
         let pos = ctx.origin - Vector2::new(0.0, self.rise);
-        ctx.crankshaft = Some(ctx.world.spawn((Rotor { angle: 0.0 }, Spin { rpm: ctx.rpm }, Position(pos))));
+        ctx.crankshaft = Some(ctx.world.spawn((
+            Rotor { angle: 0.0 },
+            Spin { rpm: ctx.rpm },
+            Position(pos),
+        )));
         Ok(())
     }
 }

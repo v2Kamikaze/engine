@@ -3,14 +3,14 @@
 //! face do rotor) e a posição das portas, que vem da forma do rotor.
 
 use super::{
-    gas::{damping, inflow, ChamberSpace, Fate, Gas},
+    gas::{ChamberSpace, Fate, Gas, damping, inflow},
     rng::Rng,
 };
 use crate::{
     ecs::*,
     ecu::{
-        ignition::{IGNITION_DELAY_DEG, SPARK_WINDOW_DEG},
         Stroke,
+        ignition::{IGNITION_DELAY_DEG, SPARK_WINDOW_DEG},
     },
 };
 use hecs::{Entity, World};
@@ -48,8 +48,12 @@ pub struct RotaryChamber {
 impl RotaryChamber {
     /// O gás em (`s`, `t`) já foi tocado pela frente de chama de alguma vela?
     fn burned(&self, s: f32, t: f32) -> bool {
-        let Some((plugs, radius)) = &self.flame else { return true };
-        plugs.iter().any(|ps| ((s - ps).powi(2) + t * t).sqrt() <= *radius)
+        let Some((plugs, radius)) = &self.flame else {
+            return true;
+        };
+        plugs
+            .iter()
+            .any(|ps| ((s - ps).powi(2) + t * t).sqrt() <= *radius)
     }
 }
 
@@ -57,7 +61,11 @@ impl RotaryChamber {
 /// na fase de ignição; a chama só começa `IGNITION_DELAY_DEG` depois (raio negativo: nada queima) e então cresce durante
 /// `SPARK_WINDOW_DEG`.
 fn flame(c: &Chamber, ports: &Ports) -> (Vec<f32>, f32) {
-    let mut plugs: Vec<f32> = ports.plug_degs.iter().filter_map(|&deg| c.port_position(deg)).collect();
+    let mut plugs: Vec<f32> = ports
+        .plug_degs
+        .iter()
+        .filter_map(|&deg| c.port_position(deg))
+        .collect();
     if plugs.is_empty() {
         plugs.push(0.5);
     }
@@ -122,8 +130,16 @@ impl ChamberSpace for RotarySpace {
         Fate::Stay
     }
 
-    fn inlet(chamber: Entity, st: &RotaryChamber, dcrank: f32, room: usize, rng: &mut Rng) -> Vec<RotaryGas> {
-        let (Some(port), Stroke::Intake) = (st.intake_s, st.stroke) else { return Vec::new() };
+    fn inlet(
+        chamber: Entity,
+        st: &RotaryChamber,
+        dcrank: f32,
+        room: usize,
+        rng: &mut Rng,
+    ) -> Vec<RotaryGas> {
+        let (Some(port), Stroke::Intake) = (st.intake_s, st.stroke) else {
+            return Vec::new();
+        };
         (0..inflow(dcrank * SPAWN_PER_RAD, room, rng))
             .map(|_| RotaryGas {
                 chamber,

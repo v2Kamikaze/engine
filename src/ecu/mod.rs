@@ -22,7 +22,7 @@ pub mod throttle;
 pub mod tune;
 
 pub use cycle::{Cycle, Stroke};
-pub use performance::{curve, operating_point, peaks, Operating};
+pub use performance::{Operating, curve, operating_point, peaks};
 pub use revs::Revs;
 pub use specs::{PistonSpecs, RotarySpecs, Specs};
 pub use throttle::Throttle;

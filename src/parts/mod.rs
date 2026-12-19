@@ -18,5 +18,5 @@ pub use block::BlockSpec;
 pub use crank::{CrankSpec, CrankcaseSpec};
 pub use cylinder::CylinderSpec;
 pub use geometry::{Geometry, PIN_SPACING};
-pub use head::{spawn_camshaft, Direct2ValveHead, HeadPart, ValveTiming, Valvetrain};
+pub use head::{Direct2ValveHead, HeadPart, ValveTiming, Valvetrain, spawn_camshaft};
 pub use piston::PistonSpec;

@@ -2,8 +2,8 @@ use super::design::RotaryEngine;
 use crate::{
     assembly::{AssemblyLine, BuildError, CylinderSlot, EccentricShaftStation, RotorsStation},
     data::RotorData,
-    ecu::{Cycle, RotarySpecs},
     ecu::firing::{Basis, FiringSpec},
+    ecu::{Cycle, RotarySpecs},
 };
 
 /// Quanto o eixo fica acima da carcaça, além do raio dela (`R + e`): o rotativo é baixo, e a
@@ -34,12 +34,18 @@ pub fn rotary_engine(rotors: usize) -> Result<AssemblyLine, BuildError> {
 pub fn rotary_engine_from(specs: RotarySpecs) -> Result<AssemblyLine, BuildError> {
     let rotors = specs.rotors;
     RotaryEngine::ROTORS.check("rotary", rotors as i32)?;
-    let shape = RotorData::mazda_13b()?.shape.with_dimensions(specs.r, specs.e, specs.width);
+    let shape = RotorData::mazda_13b()?
+        .shape
+        .with_dimensions(specs.r, specs.e, specs.width);
     // cada rotor tem 3 câmaras (a planta); câmara `f` do rotor `r` é a posição `3r + f`
-    let slots = (0..rotors).flat_map(|r| (0..3).map(move |_| CylinderSlot::new(r, 0, 90.0))).collect();
+    let slots = (0..rotors)
+        .flat_map(|r| (0..3).map(move |_| CylinderSlot::new(r, 0, 90.0)))
+        .collect();
     // as excêntricas ficam igualmente espaçadas no eixo; as 3 câmaras de um rotor estão a 0, 1 e
     // 2 voltas do eixo uma da outra no ciclo de 1080°
-    let phases: Vec<f64> = (0..rotors).map(|r| 360.0 * r as f64 / rotors as f64).collect();
+    let phases: Vec<f64> = (0..rotors)
+        .map(|r| 360.0 * r as f64 / rotors as f64)
+        .collect();
     let turns: Vec<usize> = (0..rotors).flat_map(|_| 0..3).collect();
     AssemblyLine::builder(format!("rotary {rotors}-rotor"))
         .cycle(Cycle::Rotary)
@@ -47,7 +53,9 @@ pub fn rotary_engine_from(specs: RotarySpecs) -> Result<AssemblyLine, BuildError
         .slots(slots)
         .firing(FiringSpec::crank(phases, turns, Basis::Model))
         .rotary(specs)
-        .bottom_end(EccentricShaftStation::new(specs.r + specs.e + SHAFT_CLEARANCE))
+        .bottom_end(EccentricShaftStation::new(
+            specs.r + specs.e + SHAFT_CLEARANCE,
+        ))
         .bottom_end(RotorsStation::new(shape, specs.width + PLATE))
         .build()
 }

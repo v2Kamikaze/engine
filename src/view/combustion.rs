@@ -15,7 +15,12 @@ pub fn chamber_color(chamber: &Chamber) -> Color {
     if spark > 0.0 {
         // o clarão enfraquece até o fim do intervalo
         let k = 0.3 + 0.6 * spark;
-        Color::new((FLASH.r as f32 * k) as u8, (FLASH.g as f32 * k) as u8, (FLASH.b as f32 * k) as u8, 255)
+        Color::new(
+            (FLASH.r as f32 * k) as u8,
+            (FLASH.g as f32 * k) as u8,
+            (FLASH.b as f32 * k) as u8,
+            255,
+        )
     } else {
         CHAMBER
     }

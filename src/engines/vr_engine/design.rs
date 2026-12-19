@@ -1,8 +1,8 @@
 use super::vr_engine;
 use crate::{
-    engines::common::{cylinders_param, reciprocating_args, reciprocating_params, Reciprocating},
     assembly::{AssemblyLine, BuildError, CylinderSlot, EngineDesign, ParamSpec, Params},
     data::EngineTable,
+    engines::common::{Reciprocating, cylinders_param, reciprocating_args, reciprocating_params},
 };
 
 /// Distância entre moentes ao longo do eixo. Menor que num em linha: os cilindros se alternam
@@ -27,10 +27,19 @@ impl VrEngine {
     /// A planta de um bloco VR de `cylinders` cilindros, com o centro do bloco inclinado `center_deg`
     /// da vertical. O cilindro `k` usa o moente `k` e a coluna `k % 2`; `bank` identifica o bloco (os
     /// cilindros dele dividem os comandos de válvulas).
-    pub fn block_slots(center_deg: f32, bank: usize, cylinders: usize, column_angle_deg: f32) -> Vec<CylinderSlot> {
+    pub fn block_slots(
+        center_deg: f32,
+        bank: usize,
+        cylinders: usize,
+        column_angle_deg: f32,
+    ) -> Vec<CylinderSlot> {
         (0..cylinders)
             .map(|k| {
-                let offset = if k % 2 == 0 { -column_angle_deg / 2.0 } else { column_angle_deg / 2.0 };
+                let offset = if k % 2 == 0 {
+                    -column_angle_deg / 2.0
+                } else {
+                    column_angle_deg / 2.0
+                };
                 CylinderSlot::new(k, bank, center_deg + offset)
             })
             .collect()

@@ -41,12 +41,20 @@ impl Revs {
     }
 
     pub fn raise(&mut self, dt: f32) {
-        let rate = if self.rpm < IDLE { RATE_BELOW_IDLE } else { RATE };
+        let rate = if self.rpm < IDLE {
+            RATE_BELOW_IDLE
+        } else {
+            RATE
+        };
         self.rpm = (self.rpm + rate * dt).min(REDLINE);
     }
 
     pub fn lower(&mut self, dt: f32) {
-        let rate = if self.rpm <= IDLE { RATE_BELOW_IDLE } else { RATE };
+        let rate = if self.rpm <= IDLE {
+            RATE_BELOW_IDLE
+        } else {
+            RATE
+        };
         self.rpm = (self.rpm - rate * dt).max(STOPPED);
     }
 
@@ -62,7 +70,11 @@ impl Revs {
 
     /// Quantas vezes mais devagar que o real a animação gira (>= 1).
     pub fn slowdown(&self) -> f32 {
-        if self.rpm < IDLE { IDLE / VISUAL_MIN } else { self.rpm / self.visual_rpm() }
+        if self.rpm < IDLE {
+            IDLE / VISUAL_MIN
+        } else {
+            self.rpm / self.visual_rpm()
+        }
     }
 }
 

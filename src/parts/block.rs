@@ -14,6 +14,9 @@ impl Default for BlockSpec {
 
 impl BlockSpec {
     pub fn spawn(&self, world: &mut World, cylinder: Entity) -> Entity {
-        world.spawn((Block { cylinder, wall: self.wall },))
+        world.spawn((Block {
+            cylinder,
+            wall: self.wall,
+        },))
     }
 }

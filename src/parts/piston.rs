@@ -8,8 +8,15 @@ pub struct PistonSpec {
 
 impl PistonSpec {
     pub fn spawn(&self, world: &mut World, cylinder: Entity, pin: Entity) -> (Entity, Entity) {
-        let piston = world.spawn((Piston { cylinder, height: 0.0 },));
-        let rod = world.spawn((ConRod { piston, pin, length: self.rod_length },));
+        let piston = world.spawn((Piston {
+            cylinder,
+            height: 0.0,
+        },));
+        let rod = world.spawn((ConRod {
+            piston,
+            pin,
+            length: self.rod_length,
+        },));
         (piston, rod)
     }
 }

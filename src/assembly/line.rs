@@ -1,8 +1,8 @@
 use super::{BuildContext, BuildError, CylinderSlot, Product, Station};
 use crate::{
     ecs::{Engine, PartOf},
-    ecu::{Cycle, PistonSpecs, RotarySpecs, Specs},
     ecu::firing::{FiringGeometry, FiringPlan, FiringSpec},
+    ecu::{Cycle, PistonSpecs, RotarySpecs, Specs},
 };
 use hecs::{Entity, World};
 use raylib::prelude::Vector2;
@@ -24,7 +24,17 @@ pub struct AssemblyLine {
 
 impl AssemblyLine {
     pub fn builder(name: impl Into<String>) -> AssemblyLineBuilder {
-        AssemblyLineBuilder { name: name.into(), cycle: Cycle::FourStroke, slots: Vec::new(), firing: None, bottom_end: Vec::new(), top_end: Vec::new(), unit: "cylinder", unit_count: None, specs: None }
+        AssemblyLineBuilder {
+            name: name.into(),
+            cycle: Cycle::FourStroke,
+            slots: Vec::new(),
+            firing: None,
+            bottom_end: Vec::new(),
+            top_end: Vec::new(),
+            unit: "cylinder",
+            unit_count: None,
+            specs: None,
+        }
     }
 
     pub fn name(&self) -> &str {
@@ -57,19 +67,44 @@ impl AssemblyLine {
     }
 
     fn stations(&self) -> impl Iterator<Item = &dyn Station> {
-        self.bottom_end.iter().chain(self.top_end.iter()).map(|s| s.as_ref())
+        self.bottom_end
+            .iter()
+            .chain(self.top_end.iter())
+            .map(|s| s.as_ref())
     }
 
     /// Monta um motor em `world` com o virabrequim em `origin`. Devolve a entidade raiz. Se uma
     /// estação falhar, remove o que já foi montado.
-    pub fn assemble(&self, world: &mut World, origin: Vector2, rpm: f32) -> Result<Entity, BuildError> {
-        let engine = world.spawn((Engine { name: self.name.clone() },));
-        let mut ctx = BuildContext::new(world, engine, origin, rpm, self.cycle, &self.slots, &self.plan);
+    pub fn assemble(
+        &self,
+        world: &mut World,
+        origin: Vector2,
+        rpm: f32,
+    ) -> Result<Entity, BuildError> {
+        let engine = world.spawn((Engine {
+            name: self.name.clone(),
+        },));
+        let mut ctx = BuildContext::new(
+            world,
+            engine,
+            origin,
+            rpm,
+            self.cycle,
+            &self.slots,
+            &self.plan,
+        );
         for station in self.stations() {
             let before: HashSet<Entity> = ctx.world.iter().map(|e| e.entity()).collect();
-            let result = station.run(&mut ctx).map_err(|e| e.in_station(station.name()));
+            let result = station
+                .run(&mut ctx)
+                .map_err(|e| e.in_station(station.name()));
             // toda peça nova passa a pertencer a este motor
-            let created: Vec<Entity> = ctx.world.iter().map(|e| e.entity()).filter(|e| !before.contains(e)).collect();
+            let created: Vec<Entity> = ctx
+                .world
+                .iter()
+                .map(|e| e.entity())
+                .filter(|e| !before.contains(e))
+                .collect();
             for part in created {
                 let _ = ctx.world.insert_one(part, PartOf(engine));
             }
@@ -157,19 +192,33 @@ impl AssemblyLineBuilder {
     /// Valida a ordem das estações, calcula a ignição e devolve a linha.
     pub fn build(self) -> Result<AssemblyLine, BuildError> {
         if self.slots.is_empty() {
-            return Err(BuildError::InvalidParam(format!("{}: o motor precisa de ao menos um cilindro", self.name)));
+            return Err(BuildError::InvalidParam(format!(
+                "{}: o motor precisa de ao menos um cilindro",
+                self.name
+            )));
         }
         let mut have: Vec<Product> = Vec::new();
         for station in self.bottom_end.iter().chain(self.top_end.iter()) {
             if let Some(&missing) = station.needs().iter().find(|p| !have.contains(p)) {
-                return Err(BuildError::MissingProduct { station: station.name(), product: missing });
+                return Err(BuildError::MissingProduct {
+                    station: station.name(),
+                    product: missing,
+                });
             }
             have.extend_from_slice(station.provides());
         }
         let specs = match self.specs {
-            Some(Specs::Piston(p)) => Specs::Piston(PistonSpecs { cylinders: self.slots.len(), ..p }),
+            Some(Specs::Piston(p)) => Specs::Piston(PistonSpecs {
+                cylinders: self.slots.len(),
+                ..p
+            }),
             Some(rotary) => rotary,
-            None => return Err(BuildError::InvalidParam(format!("{}: o motor não declarou as medidas", self.name))),
+            None => {
+                return Err(BuildError::InvalidParam(format!(
+                    "{}: o motor não declarou as medidas",
+                    self.name
+                )));
+            }
         };
         // o motor com turbo ganha a peça do turbo, do tamanho do cilindro
         let mut top_end = self.top_end;
@@ -179,23 +228,51 @@ impl AssemblyLineBuilder {
                 Specs::Piston(p) => (p.bore, p.bore * 1.3),
                 Specs::Rotary(r) => (r.r * 0.75, 20.0),
             };
-            top_end.push(Box::new(super::stations::TurbochargerStation::new(scale, gap)));
+            top_end.push(Box::new(super::stations::TurbochargerStation::new(
+                scale, gap,
+            )));
         }
         if specs.sc_kpa() > 0.0 {
             let (scale, gap) = match specs {
                 Specs::Piston(p) => (p.bore, p.bore * 1.3),
                 Specs::Rotary(r) => (r.r * 0.75, 20.0),
             };
-            top_end.push(Box::new(super::stations::SuperchargerStation::new(scale, gap)));
+            top_end.push(Box::new(super::stations::SuperchargerStation::new(
+                scale, gap,
+            )));
         }
         let unit_count = self.unit_count.unwrap_or(self.slots.len());
-        let axes: Vec<f64> = self.slots.iter().map(|s| s.angle_deg as f64 - 90.0).collect();
+        let axes: Vec<f64> = self
+            .slots
+            .iter()
+            .map(|s| s.angle_deg as f64 - 90.0)
+            .collect();
         let pins: Vec<usize> = self.slots.iter().map(|s| s.pin).collect();
         let Some(spec) = &self.firing else {
-            return Err(BuildError::InvalidParam(format!("{}: o motor não declarou a ignição", self.name)));
+            return Err(BuildError::InvalidParam(format!(
+                "{}: o motor não declarou a ignição",
+                self.name
+            )));
         };
-        let geometry = FiringGeometry { axes_deg: &axes, pins: &pins, period_deg: self.cycle.period().to_degrees(), fire_phase_deg: self.cycle.fire_phase_deg() };
-        let plan = spec.plan(&geometry).map_err(|e| BuildError::InvalidParam(format!("{}: {e}", self.name)))?;
-        Ok(AssemblyLine { name: self.name, cycle: self.cycle, slots: self.slots, plan, bottom_end: self.bottom_end, top_end, unit: self.unit, unit_count, specs })
+        let geometry = FiringGeometry {
+            axes_deg: &axes,
+            pins: &pins,
+            period_deg: self.cycle.period().to_degrees(),
+            fire_phase_deg: self.cycle.fire_phase_deg(),
+        };
+        let plan = spec
+            .plan(&geometry)
+            .map_err(|e| BuildError::InvalidParam(format!("{}: {e}", self.name)))?;
+        Ok(AssemblyLine {
+            name: self.name,
+            cycle: self.cycle,
+            slots: self.slots,
+            plan,
+            bottom_end: self.bottom_end,
+            top_end,
+            unit: self.unit,
+            unit_count,
+            specs,
+        })
     }
 }

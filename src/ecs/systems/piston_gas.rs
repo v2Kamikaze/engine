@@ -2,14 +2,14 @@
 //! `gas`; aqui só o que é da forma do cilindro (`x` ao longo do furo, `r` do pistão ao cabeçote).
 
 use super::{
-    gas::{damping, inflow, ChamberSpace, Fate, Gas},
+    gas::{ChamberSpace, Fate, Gas, damping, inflow},
     rng::Rng,
 };
 use crate::{
     ecs::*,
     ecu::{
-        ignition::{IGNITION_DELAY_DEG, SPARK_WINDOW_DEG},
         Stroke,
+        ignition::{IGNITION_DELAY_DEG, SPARK_WINDOW_DEG},
     },
 };
 use hecs::{Entity, World};
@@ -48,7 +48,9 @@ pub struct PistonChamber {
 impl PistonChamber {
     /// O gás de altura `h` e posição `x` já foi tocado pela frente de chama?
     fn burned(&self, x: f32, r: f32) -> bool {
-        let Some((px, ph, radius)) = self.flame else { return true };
+        let Some((px, ph, radius)) = self.flame else {
+            return true;
+        };
         let h = self.piston_h + r * (self.deck - self.piston_h).max(12.0);
         ((x - px).powi(2) + (h - ph).powi(2)).sqrt() <= radius
     }
@@ -64,12 +66,28 @@ impl ChamberSpace for PistonSpace {
             .query::<(Entity, &Cylinder)>()
             .iter()
             .map(|(e, c)| {
-                (e, PistonChamber { bore: c.bore, deck: c.deck_h, piston_h: c.piston_h, stroke: c.cycle.stroke(c.phase), intake: None, exhaust: None, flame: None })
+                (
+                    e,
+                    PistonChamber {
+                        bore: c.bore,
+                        deck: c.deck_h,
+                        piston_h: c.piston_h,
+                        stroke: c.cycle.stroke(c.phase),
+                        intake: None,
+                        exhaust: None,
+                        flame: None,
+                    },
+                )
             })
             .collect();
         // a chama nasce na ponta da vela, na fase da ignição, e cresce até cobrir a câmara no fim da janela
         for plug in world.query::<&SparkPlug>().iter() {
-            let (Some(ch), Ok(c)) = (chambers.get_mut(&plug.cylinder), world.get::<&Cylinder>(plug.cylinder)) else { continue };
+            let (Some(ch), Ok(c)) = (
+                chambers.get_mut(&plug.cylinder),
+                world.get::<&Cylinder>(plug.cylinder),
+            ) else {
+                continue;
+            };
             // a centelha salta na fase de ignição; a chama só começa `IGNITION_DELAY_DEG` depois (raio negativo:
             // ainda nada queima) e então cresce durante `SPARK_WINDOW_DEG`
             let since = c.phase.to_degrees() - c.cycle.fire_phase_deg() as f32 - IGNITION_DELAY_DEG;
@@ -101,7 +119,11 @@ impl ChamberSpace for PistonSpace {
 
     fn advance(ch: &PistonChamber, p: &mut Particle, dt: f32, dcrank: f32, rng: &mut Rng) -> Fate {
         // agitação térmica (mais forte queimando)
-        let heat = if p.kind == GasKind::Burning { 420.0 } else { 170.0 };
+        let heat = if p.kind == GasKind::Burning {
+            420.0
+        } else {
+            170.0
+        };
         let chamber_h = (ch.deck - ch.piston_h).max(12.0);
         let h = ch.piston_h + p.r * chamber_h;
         p.vx += rng.signed() * heat * dt;
@@ -139,8 +161,16 @@ impl ChamberSpace for PistonSpace {
         Fate::Stay
     }
 
-    fn inlet(cylinder: Entity, ch: &PistonChamber, dcrank: f32, room: usize, rng: &mut Rng) -> Vec<Particle> {
-        let Some((vx, lift)) = ch.intake else { return Vec::new() };
+    fn inlet(
+        cylinder: Entity,
+        ch: &PistonChamber,
+        dcrank: f32,
+        room: usize,
+        rng: &mut Rng,
+    ) -> Vec<Particle> {
+        let Some((vx, lift)) = ch.intake else {
+            return Vec::new();
+        };
         if lift < 0.3 {
             return Vec::new();
         }

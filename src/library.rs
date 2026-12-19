@@ -12,7 +12,10 @@ pub struct Library {
 
 impl Library {
     pub fn new(registry: Registry) -> Self {
-        Self { registry, cache: HashMap::new() }
+        Self {
+            registry,
+            cache: HashMap::new(),
+        }
     }
 
     pub fn registry(&self) -> &Registry {
@@ -25,7 +28,11 @@ impl Library {
         if let Some(line) = self.cache.get(config) {
             return line.clone();
         }
-        let line = Rc::new(self.registry.build(config).expect("a interface só oferece valores válidos"));
+        let line = Rc::new(
+            self.registry
+                .build(config)
+                .expect("a interface só oferece valores válidos"),
+        );
         self.cache.insert(config.clone(), line.clone());
         line
     }

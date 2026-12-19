@@ -23,13 +23,20 @@ impl Registry {
     }
 
     pub fn get(&self, id: &str) -> Result<&dyn EngineDesign, BuildError> {
-        self.designs.iter().find(|d| d.id() == id).map(|d| d.as_ref()).ok_or_else(|| BuildError::UnknownDesign(id.to_string()))
+        self.designs
+            .iter()
+            .find(|d| d.id() == id)
+            .map(|d| d.as_ref())
+            .ok_or_else(|| BuildError::UnknownDesign(id.to_string()))
     }
 
     /// O design com os parâmetros no padrão.
     pub fn default_config(&self, id: &str) -> Result<EngineConfig, BuildError> {
         let design = self.get(id)?;
-        Ok(EngineConfig { design: design.id(), params: Params::defaults(&design.params()) })
+        Ok(EngineConfig {
+            design: design.id(),
+            params: Params::defaults(&design.params()),
+        })
     }
 
     pub fn build(&self, config: &EngineConfig) -> Result<AssemblyLine, BuildError> {

@@ -6,7 +6,9 @@ use raylib::ffi::Matrix;
 pub struct Mat4([f32; 16]);
 
 impl Mat4 {
-    pub const IDENTITY: Self = Self([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    pub const IDENTITY: Self = Self([
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ]);
 
     pub fn translate(x: f32, y: f32, z: f32) -> Self {
         let mut m = Self::IDENTITY;
@@ -61,7 +63,9 @@ impl Mat4 {
         let mut out = [0.0; 16];
         for col in 0..4 {
             for row in 0..4 {
-                out[col * 4 + row] = (0..4).map(|k| next.0[k * 4 + row] * self.0[col * 4 + k]).sum();
+                out[col * 4 + row] = (0..4)
+                    .map(|k| next.0[k * 4 + row] * self.0[col * 4 + k])
+                    .sum();
             }
         }
         Self(out)
@@ -70,8 +74,22 @@ impl Mat4 {
     pub fn to_raylib(self) -> Matrix {
         let m = self.0;
         Matrix {
-            m0: m[0], m1: m[1], m2: m[2], m3: m[3], m4: m[4], m5: m[5], m6: m[6], m7: m[7],
-            m8: m[8], m9: m[9], m10: m[10], m11: m[11], m12: m[12], m13: m[13], m14: m[14], m15: m[15],
+            m0: m[0],
+            m1: m[1],
+            m2: m[2],
+            m3: m[3],
+            m4: m[4],
+            m5: m[5],
+            m6: m[6],
+            m7: m[7],
+            m8: m[8],
+            m9: m[9],
+            m10: m[10],
+            m11: m[11],
+            m12: m[12],
+            m13: m[13],
+            m14: m[14],
+            m15: m[15],
         }
     }
 }
@@ -92,9 +110,18 @@ mod tests {
     #[test]
     fn rotations_and_order() {
         use std::f32::consts::FRAC_PI_2;
-        assert!(close(apply(Mat4::rot_z(FRAC_PI_2), [1.0, 0.0, 0.0]), [0.0, 1.0, 0.0]));
-        assert!(close(apply(Mat4::rot_x(FRAC_PI_2), [0.0, 1.0, 0.0]), [0.0, 0.0, 1.0]));
-        assert!(close(apply(Mat4::rot_y(FRAC_PI_2), [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]));
+        assert!(close(
+            apply(Mat4::rot_z(FRAC_PI_2), [1.0, 0.0, 0.0]),
+            [0.0, 1.0, 0.0]
+        ));
+        assert!(close(
+            apply(Mat4::rot_x(FRAC_PI_2), [0.0, 1.0, 0.0]),
+            [0.0, 0.0, 1.0]
+        ));
+        assert!(close(
+            apply(Mat4::rot_y(FRAC_PI_2), [0.0, 0.0, 1.0]),
+            [1.0, 0.0, 0.0]
+        ));
         // escala primeiro, depois translada
         let m = Mat4::scale(2.0, 2.0, 2.0).then(Mat4::translate(1.0, 0.0, 0.0));
         assert!(close(apply(m, [1.0, 1.0, 1.0]), [3.0, 2.0, 2.0]));

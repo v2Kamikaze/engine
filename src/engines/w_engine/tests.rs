@@ -1,9 +1,12 @@
-use crate::parts::Geometry;
 use super::*;
 use crate::ecu::firing::assert_one_at_a_time;
+use crate::parts::Geometry;
 
 fn plan_of(n: usize) -> crate::ecu::firing::FiringPlan {
-    w_engine(n, Geometry::default()).unwrap().firing_plan().clone()
+    w_engine(n, Geometry::default())
+        .unwrap()
+        .firing_plan()
+        .clone()
 }
 
 #[test]

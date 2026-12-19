@@ -2,11 +2,13 @@
 
 use super::{
     assets::Part,
-    painter::{aim, at, axis_rot, to3d, Painter},
+    painter::{Painter, aim, at, axis_rot, to3d},
 };
 use crate::{
     ecs::*,
-    view::palette::{DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON},
+    view::palette::{
+        DARK, EXHAUST, GAS_BURNING, GAS_FRESH, GAS_SPENT, GREY, INTAKE, ORANGE, PISTON,
+    },
 };
 use hecs::{Entity, World};
 use raylib::prelude::*;
@@ -39,13 +41,21 @@ struct Cyl {
 fn cyl_of(world: &World, e: Entity) -> Option<Cyl> {
     let f = *world.get::<&Frame>(e).ok()?;
     let c = world.get::<&Cylinder>(e).ok()?;
-    Some(Cyl { f, bore: c.bore, deck: c.deck_h, z: c.z })
+    Some(Cyl {
+        f,
+        bore: c.bore,
+        deck: c.deck_h,
+        z: c.z,
+    })
 }
 
 /// Os pontos que delimitam o motor, para enquadrar a câmera.
 pub fn bounds(world: &World) -> impl Iterator<Item = Vector3> {
     let mut points = engine_points(world);
-    let extra: Vec<Vector3> = super::turbo::bounds(world, &points).into_iter().chain(super::supercharger::bounds(world, &points)).collect();
+    let extra: Vec<Vector3> = super::turbo::bounds(world, &points)
+        .into_iter()
+        .chain(super::supercharger::bounds(world, &points))
+        .collect();
     points.extend(extra);
     points.into_iter()
 }
@@ -61,13 +71,23 @@ pub struct Ends {
 /// Escape (cobre) e admissão de cada bancada de cabeçote; no rotativo, os canais de cada rotor.
 pub fn manifold_ends(world: &World) -> Ends {
     let heads: HashSet<Entity> = world.query::<&Head>().iter().map(|h| h.cylinder).collect();
-    let kinds: HashMap<(Entity, u32), ValveKind> = world.query::<&Valve>().iter().map(|v| ((v.cylinder, v.x.to_bits()), v.kind)).collect();
+    let kinds: HashMap<(Entity, u32), ValveKind> = world
+        .query::<&Valve>()
+        .iter()
+        .map(|v| ((v.cylinder, v.x.to_bits()), v.kind))
+        .collect();
     let (banks, _) = banks_and_shafts(world, &heads, &kinds);
-    let mut ends = Ends { exhaust: Vec::new(), intake: Vec::new(), top: f32::MIN };
+    let mut ends = Ends {
+        exhaust: Vec::new(),
+        intake: Vec::new(),
+        top: f32::MIN,
+    };
     for b in banks.values() {
         let z = b.zmax + b.half_w + MANIFOLD_OVERHANG;
-        ends.exhaust.push(at(&b.f, b.exhaust_x * MANIFOLD_SPREAD, b.deck + 12.0, z));
-        ends.intake.push(at(&b.f, b.intake_x * MANIFOLD_SPREAD, b.deck + 12.0, z));
+        ends.exhaust
+            .push(at(&b.f, b.exhaust_x * MANIFOLD_SPREAD, b.deck + 12.0, z));
+        ends.intake
+            .push(at(&b.f, b.intake_x * MANIFOLD_SPREAD, b.deck + 12.0, z));
         // o topo da tampa de válvulas (os cantos de cima da moldura)
         let cover = b.center_h + b.reach + 10.0;
         for side in [-b.half_w, b.half_w] {
@@ -90,11 +110,16 @@ fn engine_points(world: &World) -> Vec<Vector3> {
         }
     }
     // o cárter passa do virabrequim para todos os lados
-    let (zmin, zmax) = points.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
+    let (zmin, zmax) = points.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| {
+        (lo.min(p.z), hi.max(p.z))
+    });
     for (case, pos) in world.query::<(&Crankcase, &Position)>().iter() {
         for (dx, dy) in [(-1.0, -1.0), (1.0, 1.0)] {
             for z in [zmin, zmax] {
-                points.push(to3d(pos.0 + Vector2::new(dx, dy) * (case.radius + case.wall), z));
+                points.push(to3d(
+                    pos.0 + Vector2::new(dx, dy) * (case.radius + case.wall),
+                    z,
+                ));
             }
         }
     }
@@ -103,10 +128,17 @@ fn engine_points(world: &World) -> Vec<Vector3> {
 }
 
 pub fn draw<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
-    let walls: HashMap<Entity, f32> = world.query::<&Block>().iter().map(|b| (b.cylinder, b.wall)).collect();
+    let walls: HashMap<Entity, f32> = world
+        .query::<&Block>()
+        .iter()
+        .map(|b| (b.cylinder, b.wall))
+        .collect();
     let heads: HashSet<Entity> = world.query::<&Head>().iter().map(|h| h.cylinder).collect();
-    let kinds: HashMap<(Entity, u32), ValveKind> =
-        world.query::<&Valve>().iter().map(|v| ((v.cylinder, v.x.to_bits()), v.kind)).collect();
+    let kinds: HashMap<(Entity, u32), ValveKind> = world
+        .query::<&Valve>()
+        .iter()
+        .map(|v| ((v.cylinder, v.x.to_bits()), v.kind))
+        .collect();
 
     // Faixa de Z coberta pelos cilindros de cada moente.
     let mut pin_span: HashMap<Entity, (f32, f32)> = HashMap::new();
@@ -154,16 +186,42 @@ fn cylinders<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, walls: &HashMap
 
 fn pistons_and_rods<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
     for pis in world.query::<&Piston>().iter() {
-        let Some(cy) = cyl_of(world, pis.cylinder) else { continue };
+        let Some(cy) = cyl_of(world, pis.cylinder) else {
+            continue;
+        };
         let d = cy.bore - 4.0;
-        p.along(Part::Piston, &cy.f, 0.0, (pis.height - 30.0, pis.height), cy.z, (d, d), PISTON);
+        p.along(
+            Part::Piston,
+            &cy.f,
+            0.0,
+            (pis.height - 30.0, pis.height),
+            cy.z,
+            (d, d),
+            PISTON,
+        );
     }
     for rod in world.query::<&ConRod>().iter() {
-        let Ok(pin) = world.get::<&CrankPin>(rod.pin).map(|p| p.pos) else { continue };
-        let Ok((cylinder, height)) = world.get::<&Piston>(rod.piston).map(|p| (p.cylinder, p.height)) else { continue };
-        let Some(cy) = cyl_of(world, cylinder) else { continue };
+        let Ok(pin) = world.get::<&CrankPin>(rod.pin).map(|p| p.pos) else {
+            continue;
+        };
+        let Ok((cylinder, height)) = world
+            .get::<&Piston>(rod.piston)
+            .map(|p| (p.cylinder, p.height))
+        else {
+            continue;
+        };
+        let Some(cy) = cyl_of(world, cylinder) else {
+            continue;
+        };
         let small = cy.f.p(0.0, height - 14.0);
-        p.bar(Part::Cube, to3d(pin, cy.z), to3d(small, cy.z), 9.0, 8.0, GREY);
+        p.bar(
+            Part::Cube,
+            to3d(pin, cy.z),
+            to3d(small, cy.z),
+            9.0,
+            8.0,
+            GREY,
+        );
         p.axle(Part::Cylinder, pin, (cy.z - 6.0, cy.z + 6.0), 16.0, GREY);
         p.axle(Part::Cylinder, small, (cy.z - 6.0, cy.z + 6.0), 12.0, DARK);
     }
@@ -193,16 +251,30 @@ struct Shaft {
 }
 
 /// Agrupa as cames em bancadas de cabeçote e em eixos de comando.
-fn banks_and_shafts(world: &World, heads: &HashSet<Entity>, kinds: &HashMap<(Entity, u32), ValveKind>) -> (HashMap<Entity, Bank>, HashMap<(Entity, u32), Shaft>) {
+fn banks_and_shafts(
+    world: &World,
+    heads: &HashSet<Entity>,
+    kinds: &HashMap<(Entity, u32), ValveKind>,
+) -> (HashMap<Entity, Bank>, HashMap<(Entity, u32), Shaft>) {
     let mut banks: HashMap<Entity, Bank> = HashMap::new();
     let mut shafts: HashMap<(Entity, u32), Shaft> = HashMap::new();
     for lobe in world.query::<&CamLobe>().iter() {
-        let Some(cy) = cyl_of(world, lobe.cylinder) else { continue };
+        let Some(cy) = cyl_of(world, lobe.cylinder) else {
+            continue;
+        };
         if !heads.contains(&lobe.cylinder) {
             continue;
         }
-        let cy = Cyl { f: lobe.frame, bore: cy.bore, deck: cy.deck, z: lobe.z };
-        let kind = kinds.get(&(lobe.cylinder, lobe.x.to_bits())).copied().unwrap_or(ValveKind::Intake);
+        let cy = Cyl {
+            f: lobe.frame,
+            bore: cy.bore,
+            deck: cy.deck,
+            z: lobe.z,
+        };
+        let kind = kinds
+            .get(&(lobe.cylinder, lobe.x.to_bits()))
+            .copied()
+            .unwrap_or(ValveKind::Intake);
         let b = banks.entry(lobe.camshaft).or_insert(Bank {
             f: cy.f,
             deck: cy.deck,
@@ -217,15 +289,21 @@ fn banks_and_shafts(world: &World, heads: &HashSet<Entity>, kinds: &HashMap<(Ent
         b.zmin = b.zmin.min(cy.z);
         b.zmax = b.zmax.max(cy.z);
         b.half_w = b.half_w.max(lobe.cover_half_w);
-        if kind == ValveKind::Intake { b.intake_x = lobe.x } else { b.exhaust_x = lobe.x }
-        let s = shafts.entry((lobe.camshaft, lobe.x.to_bits())).or_insert(Shaft {
-            f: cy.f,
-            x: lobe.x,
-            center_h: lobe.center_h,
-            zmin: cy.z,
-            zmax: cy.z,
-            kind,
-        });
+        if kind == ValveKind::Intake {
+            b.intake_x = lobe.x
+        } else {
+            b.exhaust_x = lobe.x
+        }
+        let s = shafts
+            .entry((lobe.camshaft, lobe.x.to_bits()))
+            .or_insert(Shaft {
+                f: cy.f,
+                x: lobe.x,
+                center_h: lobe.center_h,
+                zmin: cy.z,
+                zmax: cy.z,
+                kind,
+            });
         s.zmin = s.zmin.min(cy.z);
         s.zmax = s.zmax.max(cy.z);
     }
@@ -243,7 +321,11 @@ fn heads_and_valves<D: RaylibDraw3D>(
         bank(p, b);
     }
     for sh in shafts.values() {
-        let col = if sh.kind == ValveKind::Intake { INTAKE } else { EXHAUST };
+        let col = if sh.kind == ValveKind::Intake {
+            INTAKE
+        } else {
+            EXHAUST
+        };
         let c = sh.f.p(sh.x, sh.center_h);
         let (z0, z1) = (sh.zmin - 63.0 - 20.0, sh.zmax + 63.0 + 20.0);
         p.axle(Part::Cylinder, c, (z0, z1), 8.0, GREY);
@@ -267,8 +349,15 @@ fn heads_and_valves<D: RaylibDraw3D>(
         let nose = Vector2::new(nose.x, -nose.y);
         let s = lobe.base / 7.0;
         // o asset tem o centro do círculo 3 voxels antes do centro do modelo
-        let center = at(&f, lobe.x, lobe.center_h, lobe.z) + Vector3::new(nose.x, nose.y, 0.0) * (3.0 * s);
-        p.part(Part::Lobe, center, aim(nose), Vector3::new(14.0 * s, 20.0 * s, 14.0), col);
+        let center =
+            at(&f, lobe.x, lobe.center_h, lobe.z) + Vector3::new(nose.x, nose.y, 0.0) * (3.0 * s);
+        p.part(
+            Part::Lobe,
+            center,
+            aim(nose),
+            Vector3::new(14.0 * s, 20.0 * s, 14.0),
+            col,
+        );
         // balancim: do fundo da came ao topo da haste da válvula (cabeçote compartilhado)
         let mut valves_q = world.query::<&Valve>();
         let valve = valves_q.iter().find(|v| lobe.linked && v.lobe == lobe_e);
@@ -276,22 +365,59 @@ fn heads_and_valves<D: RaylibDraw3D>(
             && let Some(vc) = cyl_of(world, v.cylinder)
         {
             let stem_top = at(&vc.f, v.x, vc.deck - v.lift + 6.0 + v.stem_len, lobe.z);
-            p.bar(Part::Cube, at(&f, lobe.x, lobe.center_h - lobe.base, lobe.z), stem_top, 4.4, 4.4, GREY);
+            p.bar(
+                Part::Cube,
+                at(&f, lobe.x, lobe.center_h - lobe.base, lobe.z),
+                stem_top,
+                4.4,
+                4.4,
+                GREY,
+            );
         }
     }
     for v in world.query::<&Valve>().iter() {
-        let Some(cy) = cyl_of(world, v.cylinder) else { continue };
-        let col = if v.kind == ValveKind::Intake { INTAKE } else { EXHAUST };
+        let Some(cy) = cyl_of(world, v.cylinder) else {
+            continue;
+        };
+        let col = if v.kind == ValveKind::Intake {
+            INTAKE
+        } else {
+            EXHAUST
+        };
         let head = cy.deck - v.lift;
         let top = head + 6.0 + v.stem_len;
         let f = cy.f;
         p.along(Part::Cylinder, &f, v.x, (head, top), cy.z, (4.0, 4.0), col);
-        p.along(Part::Cylinder, &f, v.x, (head - 3.0, head + 3.0), cy.z, (22.0, 22.0), col);
-        p.along(Part::Cylinder, &f, v.x, (top - 2.0, top + 2.0), cy.z, (10.0, 10.0), col);
+        p.along(
+            Part::Cylinder,
+            &f,
+            v.x,
+            (head - 3.0, head + 3.0),
+            cy.z,
+            (22.0, 22.0),
+            col,
+        );
+        p.along(
+            Part::Cylinder,
+            &f,
+            v.x,
+            (top - 2.0, top + 2.0),
+            cy.z,
+            (10.0, 10.0),
+            col,
+        );
         // mola: anéis finos em volta da haste, do cabeçote até o tucho
         let mut h = cy.deck + 20.0;
         while h < top - 8.0 {
-            p.along(Part::Cylinder, &f, v.x, (h, h + 2.5), cy.z, (11.0, 11.0), SPRING);
+            p.along(
+                Part::Cylinder,
+                &f,
+                v.x,
+                (h, h + 2.5),
+                cy.z,
+                (11.0, 11.0),
+                SPRING,
+            );
             h += 9.0;
         }
     }
@@ -305,26 +431,61 @@ fn bank<D: RaylibDraw3D>(p: &mut Painter<D>, b: &Bank) {
     let zc = (z0 + z1) / 2.0;
     let top = b.center_h + b.reach + 10.0;
     let rot = axis_rot(f);
-    p.part(Part::Cube, at(f, 0.0, b.deck + 9.0, zc), rot, Vector3::new(2.0 * w, 18.0, z1 - z0), ORANGE);
+    p.part(
+        Part::Cube,
+        at(f, 0.0, b.deck + 9.0, zc),
+        rot,
+        Vector3::new(2.0 * w, 18.0, z1 - z0),
+        ORANGE,
+    );
     // o fundo da tampa, atrás das cames
     let cover_h = top - (b.deck + 18.0);
-    p.part(Part::Cube, at(f, 0.0, b.deck + 18.0 + cover_h / 2.0, z0 + 1.5), rot, Vector3::new(2.0 * w, cover_h, 3.0), COVER_INSIDE);
+    p.part(
+        Part::Cube,
+        at(f, 0.0, b.deck + 18.0 + cover_h / 2.0, z0 + 1.5),
+        rot,
+        Vector3::new(2.0 * w, cover_h, 3.0),
+        COVER_INSIDE,
+    );
     // moldura: barras nas arestas (as faces ficam abertas para mostrar as cames)
     let corners = [(-w, b.deck + 18.0), (w, b.deck + 18.0), (w, top), (-w, top)];
     for i in 0..4 {
         let ((px, ph), (qx, qh)) = (corners[i], corners[(i + 1) % 4]);
-        p.part(Part::Cube, at(f, px, ph, zc), rot, Vector3::new(4.8, 4.8, z1 - z0), ORANGE);
+        p.part(
+            Part::Cube,
+            at(f, px, ph, zc),
+            rot,
+            Vector3::new(4.8, 4.8, z1 - z0),
+            ORANGE,
+        );
         for z in [z0, z1] {
-            p.bar(Part::Cube, at(f, px, ph, z), at(f, qx, qh, z), 4.8, 4.8, ORANGE);
+            p.bar(
+                Part::Cube,
+                at(f, px, ph, z),
+                at(f, qx, qh, z),
+                4.8,
+                4.8,
+                ORANGE,
+            );
         }
     }
     // dutos e coletores: escape (cobre) e admissão
     for (x, color) in [(b.exhaust_x, COPPER), (b.intake_x, INTAKE_PIPE)] {
-        p.axle(Part::Cylinder, f.p(x * MANIFOLD_SPREAD, b.deck + 12.0), (z0 - MANIFOLD_OVERHANG, z1 + MANIFOLD_OVERHANG), 22.0, color);
+        p.axle(
+            Part::Cylinder,
+            f.p(x * MANIFOLD_SPREAD, b.deck + 12.0),
+            (z0 - MANIFOLD_OVERHANG, z1 + MANIFOLD_OVERHANG),
+            22.0,
+            color,
+        );
     }
 }
 
-fn crankshaft<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, pin_span: &HashMap<Entity, (f32, f32)>) {
+fn crankshaft<D: RaylibDraw3D>(
+    world: &World,
+    p: &mut Painter<D>,
+    pin_span: &HashMap<Entity, (f32, f32)>,
+) {
     for (shaft, disc, pos) in world.query::<(Entity, &CrankDisc, &Position)>().iter() {
         let pins: Vec<(Entity, Vector2, f32)> = world
             .query::<(Entity, &CrankPin)>()
@@ -349,11 +510,21 @@ fn crankshaft<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>, pin_span: &Has
         let span = (zmin - 70.0, zmax + 70.0);
         p.axle(Part::Cylinder, pos.0, span, 28.0, SHAFT);
         // o cárter é um tubo cortado ao meio; em nervuras, para o virabrequim aparecer entre elas
-        for case in world.query::<&Crankcase>().iter().filter(|c| c.shaft == shaft) {
+        for case in world
+            .query::<&Crankcase>()
+            .iter()
+            .filter(|c| c.shaft == shaft)
+        {
             let n = ((span.1 - span.0) / RIB_SPACING).ceil().max(1.0) as usize;
             for i in 0..=n {
                 let z = span.0 + (span.1 - span.0) * i as f32 / n as f32;
-                p.axle(Part::HalfTube, pos.0, (z - 3.0, z + 3.0), case.radius / TUBE_INNER * 2.0, DARK);
+                p.axle(
+                    Part::HalfTube,
+                    pos.0,
+                    (z - 3.0, z + 3.0),
+                    case.radius / TUBE_INNER * 2.0,
+                    DARK,
+                );
             }
         }
     }
@@ -364,8 +535,12 @@ fn gas<D: RaylibDraw3D>(world: &World, p: &mut Painter<D>) {
         if e.id() % GAS_STRIDE != 0 {
             continue;
         }
-        let Some(cy) = cyl_of(world, part.cylinder) else { continue };
-        let Ok(piston_h) = world.get::<&Cylinder>(part.cylinder).map(|c| c.piston_h) else { continue };
+        let Some(cy) = cyl_of(world, part.cylinder) else {
+            continue;
+        };
+        let Ok(piston_h) = world.get::<&Cylinder>(part.cylinder).map(|c| c.piston_h) else {
+            continue;
+        };
         let zoff = ((e.id() as f32 * 0.618034).fract() - 0.5) * cy.bore * 0.7;
         let pos = cy.f.p(part.x, piston_h + part.r * (cy.deck - piston_h));
         let color = match part.kind {

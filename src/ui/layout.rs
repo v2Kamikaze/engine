@@ -43,20 +43,44 @@ pub struct Layout {
 
 impl Layout {
     pub fn new(width: f32, height: f32) -> Self {
-        let (width, height) = (width.max(MIN_WINDOW.0 as f32), height.max(MIN_WINDOW.1 as f32));
+        let (width, height) = (
+            width.max(MIN_WINDOW.0 as f32),
+            height.max(MIN_WINDOW.1 as f32),
+        );
         let configurator = Rectangle::new(MARGIN, MARGIN, CONFIGURATOR_W, height - 2.0 * MARGIN);
         let controls = Rectangle::new(width - MARGIN - CONTROLS.0, MARGIN, CONTROLS.0, CONTROLS.1);
-        let rpm_box = Rectangle::new(width - MARGIN - RPM_BOX.0, height - MARGIN - RPM_BOX.1, RPM_BOX.0, RPM_BOX.1);
-        let gauge_center = Vector2::new(rpm_box.x + rpm_box.width / 2.0, rpm_box.y - MARGIN - GAUGE_RADIUS);
+        let rpm_box = Rectangle::new(
+            width - MARGIN - RPM_BOX.0,
+            height - MARGIN - RPM_BOX.1,
+            RPM_BOX.0,
+            RPM_BOX.1,
+        );
+        let gauge_center = Vector2::new(
+            rpm_box.x + rpm_box.width / 2.0,
+            rpm_box.y - MARGIN - GAUGE_RADIUS,
+        );
 
         // as medidas do motor ocupam o que sobra da coluna da direita, entre os controles e o medidor
         let specs_top = controls.y + controls.height + MARGIN;
-        let specs = Rectangle::new(controls.x, specs_top, controls.width, gauge_center.y - GAUGE_RADIUS - MARGIN - specs_top);
+        let specs = Rectangle::new(
+            controls.x,
+            specs_top,
+            controls.width,
+            gauge_center.y - GAUGE_RADIUS - MARGIN - specs_top,
+        );
 
         // o miolo: entre o configurador e a coluna da direita
-        let (left, right) = (configurator.x + configurator.width + MARGIN, controls.x - MARGIN);
+        let (left, right) = (
+            configurator.x + configurator.width + MARGIN,
+            controls.x - MARGIN,
+        );
         let title_w = TITLE_MAX_W.min(right - left);
-        let title = Rectangle::new(left + (right - left - title_w) / 2.0, MARGIN, title_w, TITLE_H);
+        let title = Rectangle::new(
+            left + (right - left - title_w) / 2.0,
+            MARGIN,
+            title_w,
+            TITLE_H,
+        );
         let timeline_w = TIMELINE_MAX_W.min(rpm_box.x - MARGIN - left);
         let timeline = Rectangle::new(left, height - MARGIN - TIMELINE_H, timeline_w, TIMELINE_H);
 
@@ -67,12 +91,33 @@ impl Layout {
         // o motor cabe entre o configurador e a coluna da direita, acima do desempenho
         let engine_origin = Vector2::new((left + right) / 2.0, (top + bottom) / 2.0);
         let engine_fit = (right - left).min(bottom - top);
-        Self { window: Vector2::new(width, height), configurator, title, controls, specs, timeline, perf, rpm_box, gauge_center, gauge_radius: GAUGE_RADIUS, engine_origin, engine_fit }
+        Self {
+            window: Vector2::new(width, height),
+            configurator,
+            title,
+            controls,
+            specs,
+            timeline,
+            perf,
+            rpm_box,
+            gauge_center,
+            gauge_radius: GAUGE_RADIUS,
+            engine_origin,
+            engine_fit,
+        }
     }
 
     /// Áreas ocupadas por painéis (o mouse sobre elas não gira a câmera).
     pub fn panels(&self) -> [Rectangle; 7] {
-        [self.configurator, self.title, self.controls, self.specs, self.timeline, self.perf, self.rpm_box]
+        [
+            self.configurator,
+            self.title,
+            self.controls,
+            self.specs,
+            self.timeline,
+            self.perf,
+            self.rpm_box,
+        ]
     }
 }
 
@@ -86,18 +131,38 @@ mod tests {
 
     #[test]
     fn panels_never_overlap_nor_leave_the_window() {
-        for (w, h) in [(900.0, 700.0), (1000.0, 760.0), (1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0), (900.0, 1600.0), (100.0, 100.0)] {
+        for (w, h) in [
+            (900.0, 700.0),
+            (1000.0, 760.0),
+            (1280.0, 720.0),
+            (1920.0, 1080.0),
+            (2560.0, 1440.0),
+            (900.0, 1600.0),
+            (100.0, 100.0),
+        ] {
             let l = Layout::new(w, h);
             let panels = l.panels();
             for (i, a) in panels.iter().enumerate() {
-                assert!(a.x >= 0.0 && a.y >= 0.0 && a.x + a.width <= l.window.x && a.y + a.height <= l.window.y, "{w}x{h}: panel {i} leaves the window");
+                assert!(
+                    a.x >= 0.0
+                        && a.y >= 0.0
+                        && a.x + a.width <= l.window.x
+                        && a.y + a.height <= l.window.y,
+                    "{w}x{h}: panel {i} leaves the window"
+                );
                 for (j, b) in panels.iter().enumerate().skip(i + 1) {
                     assert!(!overlap(*a, *b), "{w}x{h}: panels {i} and {j} overlap");
                 }
             }
             // o medidor também cabe, sem cobrir as medidas
-            assert!(l.specs.height >= 240.0, "{w}x{h}: the specs panel is too short");
-            assert!(l.gauge_center.y - l.gauge_radius > l.specs.y + l.specs.height, "{w}x{h}: gauge over the controls");
+            assert!(
+                l.specs.height >= 240.0,
+                "{w}x{h}: the specs panel is too short"
+            );
+            assert!(
+                l.gauge_center.y - l.gauge_radius > l.specs.y + l.specs.height,
+                "{w}x{h}: gauge over the controls"
+            );
         }
     }
 
@@ -106,8 +171,14 @@ mod tests {
         for (w, h) in [(900.0, 700.0), (1000.0, 760.0), (1920.0, 1080.0)] {
             let l = Layout::new(w, h);
             let free_left = l.configurator.x + l.configurator.width;
-            assert!(l.engine_origin.x > free_left && l.engine_origin.x < l.window.x, "{w}x{h}");
-            assert!(l.engine_origin.y > l.title.y + l.title.height && l.engine_origin.y < l.perf.y, "{w}x{h}");
+            assert!(
+                l.engine_origin.x > free_left && l.engine_origin.x < l.window.x,
+                "{w}x{h}"
+            );
+            assert!(
+                l.engine_origin.y > l.title.y + l.title.height && l.engine_origin.y < l.perf.y,
+                "{w}x{h}"
+            );
         }
     }
 }

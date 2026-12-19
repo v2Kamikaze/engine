@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     data::RotorData,
-    ecs::{kinematics, Chamber, RotorShape, WankelRotor},
+    ecs::{Chamber, RotorShape, WankelRotor, kinematics},
     ecu::RotarySpecs,
     ecu::firing::assert_one_at_a_time,
 };
@@ -40,7 +40,11 @@ fn chamber_fires_at_the_waist() {
     let mut world = World::new();
     line.assemble(&mut world, Vector2::zero(), 60.0).unwrap();
     kinematics::step(&mut world, 0.0);
-    let mut chambers: Vec<Entity> = world.query::<(Entity, &Chamber)>().iter().map(|(e, _)| e).collect();
+    let mut chambers: Vec<Entity> = world
+        .query::<(Entity, &Chamber)>()
+        .iter()
+        .map(|(e, _)| e)
+        .collect();
     chambers.sort_by_key(|e| e.id());
     let phase = |w: &World, e: Entity| w.get::<&Chamber>(e).unwrap().phase.to_degrees() as f64;
     let mut prev: Vec<f64> = chambers.iter().map(|&e| phase(&world, e)).collect();
@@ -54,8 +58,13 @@ fn chamber_fires_at_the_waist() {
                 // o meio da face aponta para +90° (o estreitamento da vela)
                 let c = world.get::<&Chamber>(e).unwrap();
                 let r = world.get::<&WankelRotor>(c.rotor).unwrap();
-                let mid = (r.angle + std::f64::consts::TAU / 3.0 * (c.face as f64 + 0.5)).to_degrees().rem_euclid(360.0);
-                assert!((mid - 90.0).abs() < 1.0, "chamber {i}: face midpoint at {mid} deg when firing");
+                let mid = (r.angle + std::f64::consts::TAU / 3.0 * (c.face as f64 + 0.5))
+                    .to_degrees()
+                    .rem_euclid(360.0);
+                assert!(
+                    (mid - 90.0).abs() < 1.0,
+                    "chamber {i}: face midpoint at {mid} deg when firing"
+                );
             }
             prev[i] = p;
         }
@@ -64,7 +73,10 @@ fn chamber_fires_at_the_waist() {
         assert_eq!(f.len(), 1, "chamber {i} fires once per 1080 deg: {f:?}");
         let expected = plan.fire_deg[i];
         let first = f[0].rem_euclid(1080.0);
-        assert!((first - expected).abs() < 1.0, "chamber {i}: fired at {first}, plan says {expected}");
+        assert!(
+            (first - expected).abs() < 1.0,
+            "chamber {i}: fired at {first}, plan says {expected}"
+        );
     }
 }
 
@@ -88,7 +100,10 @@ fn worst_clearance(shape: &RotorShape, step_deg: usize, points: usize) -> f32 {
         for k in 0..3 {
             let flank = shape.flank(center, theta / 3.0, k, points);
             for p in &flank[1..flank.len() - 1] {
-                let d = housing.iter().map(|h| (*h - *p).length()).fold(f32::MAX, f32::min);
+                let d = housing
+                    .iter()
+                    .map(|h| (*h - *p).length())
+                    .fold(f32::MAX, f32::min);
                 worst = worst.min(if inside(*p) { d } else { -d });
             }
         }
@@ -124,7 +139,12 @@ fn every_allowed_size_keeps_the_rotor_inside_the_housing() {
 #[test]
 fn chamber_area_swing_matches_the_displacement_formula() {
     let base = RotorData::mazda_13b().unwrap().shape;
-    for (r, e, width) in [(105.0, 15.0, 80.0), (100.0, 12.0, 60.0), (125.0, 16.0, 100.0), (115.0, 14.0, 70.0)] {
+    for (r, e, width) in [
+        (105.0, 15.0, 80.0),
+        (100.0, 12.0, 60.0),
+        (125.0, 16.0, 100.0),
+        (115.0, 14.0, 70.0),
+    ] {
         let shape = base.with_dimensions(r, e, width);
         let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         for deg in 0..1080 {
@@ -132,16 +152,36 @@ fn chamber_area_swing_matches_the_displacement_formula() {
             let center = Vector2::new((alpha * 3.0).cos(), (alpha * 3.0).sin()) * e;
             let (housing, flank) = shape.chamber_sides(Vector2::zero(), center, alpha, 0, 720);
             // polígono: o arco da carcaça de um apex ao outro e a volta pela face do rotor
-            let polygon: Vec<Vector2> = housing.iter().copied().chain(flank.iter().rev().copied()).collect();
-            let area = (0..polygon.len()).map(|i| {
-                let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
-                a.x * b.y - b.x * a.y
-            }).sum::<f32>().abs() / 2.0;
+            let polygon: Vec<Vector2> = housing
+                .iter()
+                .copied()
+                .chain(flank.iter().rev().copied())
+                .collect();
+            let area = (0..polygon.len())
+                .map(|i| {
+                    let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
+                    a.x * b.y - b.x * a.y
+                })
+                .sum::<f32>()
+                .abs()
+                / 2.0;
             (lo, hi) = (lo.min(area), hi.max(area));
         }
         let from_geometry = (hi - lo) * width;
-        let formula = RotarySpecs { rotors: 1, r, e, width, compression: 9.0, boost_kpa: 0.0, sc_kpa: 0.0 }.chamber_volume();
-        assert!((from_geometry - formula).abs() / formula < 2e-3, "R={r} e={e} b={width}: geometry {from_geometry} vs formula {formula}");
+        let formula = RotarySpecs {
+            rotors: 1,
+            r,
+            e,
+            width,
+            compression: 9.0,
+            boost_kpa: 0.0,
+            sc_kpa: 0.0,
+        }
+        .chamber_volume();
+        assert!(
+            (from_geometry - formula).abs() / formula < 2e-3,
+            "R={r} e={e} b={width}: geometry {from_geometry} vs formula {formula}"
+        );
     }
 }
 

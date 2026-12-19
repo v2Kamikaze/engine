@@ -55,12 +55,24 @@ mod tests {
         for cycle in [Cycle::FourStroke, Cycle::Rotary] {
             let fire = cycle.fire_phase_deg() as f32;
             let at = |deg: f32| deg.to_radians();
-            assert!(fired_between(cycle, at(fire - 1.0), at(fire + 1.0)), "{cycle:?}: cruzou");
-            assert!(fired_between(cycle, at(fire - 1.0), at(fire)), "{cycle:?}: terminou no ponto");
-            assert!(!fired_between(cycle, at(fire), at(fire + 1.0)), "{cycle:?}: já tinha disparado");
+            assert!(
+                fired_between(cycle, at(fire - 1.0), at(fire + 1.0)),
+                "{cycle:?}: cruzou"
+            );
+            assert!(
+                fired_between(cycle, at(fire - 1.0), at(fire)),
+                "{cycle:?}: terminou no ponto"
+            );
+            assert!(
+                !fired_between(cycle, at(fire), at(fire + 1.0)),
+                "{cycle:?}: já tinha disparado"
+            );
             assert!(!fired_between(cycle, at(fire + 1.0), at(fire + 2.0)));
             assert!(!fired_between(cycle, at(fire - 2.0), at(fire - 1.0)));
-            assert!(!fired_between(cycle, at(fire), at(fire)), "parado não dispara");
+            assert!(
+                !fired_between(cycle, at(fire), at(fire)),
+                "parado não dispara"
+            );
         }
     }
 
@@ -84,7 +96,11 @@ mod tests {
                     prev = cur;
                 }
                 let expected = (turned / period).floor() as i32;
-                assert!((fires - expected).abs() <= 1, "{cycle:?} passo {step_deg}°: {fires} disparos em {:.2} ciclos", turned / period);
+                assert!(
+                    (fires - expected).abs() <= 1,
+                    "{cycle:?} passo {step_deg}°: {fires} disparos em {:.2} ciclos",
+                    turned / period
+                );
             }
         }
     }

@@ -39,14 +39,26 @@ pub trait ChamberSpace {
     fn chambers(world: &World) -> HashMap<Entity, Self::Chamber>;
     fn stroke(chamber: &Self::Chamber) -> Stroke;
     /// Move a partícula (agitação, escape puxando, paredes). `dcrank`: giro do eixo no quadro, em rad.
-    fn advance(chamber: &Self::Chamber, gas: &mut Self::Gas, dt: f32, dcrank: f32, rng: &mut Rng) -> Fate;
+    fn advance(
+        chamber: &Self::Chamber,
+        gas: &mut Self::Gas,
+        dt: f32,
+        dcrank: f32,
+        rng: &mut Rng,
+    ) -> Fate;
     /// A chama já chegou a este gás? Só importa na expansão, para a mistura fresca que ainda não queimou: por
     /// padrão a câmara toda queima de uma vez; os cilindros de pistão fazem a chama sair da vela.
     fn flame_reaches(_chamber: &Self::Chamber, _gas: &Self::Gas) -> bool {
         true
     }
     /// As partículas novas que entram pela admissão. `room` é quantas ainda cabem.
-    fn inlet(owner: Entity, chamber: &Self::Chamber, dcrank: f32, room: usize, rng: &mut Rng) -> Vec<Self::Gas>;
+    fn inlet(
+        owner: Entity,
+        chamber: &Self::Chamber,
+        dcrank: f32,
+        room: usize,
+        rng: &mut Rng,
+    ) -> Vec<Self::Gas>;
 }
 
 /// O estado do gás depois de o ciclo chegar em `stroke`: a mistura fresca queima na expansão e o gás
@@ -95,10 +107,13 @@ pub fn step_space<S: ChamberSpace>(world: &mut World, dt: f32, dcrank: f32, rng:
             continue;
         };
         let stroke = S::stroke(chamber);
-        if stroke != Stroke::Power || gas.kind() != GasKind::Fresh || S::flame_reaches(chamber, gas) {
+        if stroke != Stroke::Power || gas.kind() != GasKind::Fresh || S::flame_reaches(chamber, gas)
+        {
             gas.set_kind(retag(stroke, gas.kind()));
         }
-        if leftover_fades(stroke, gas.kind(), dt, rng) || S::advance(chamber, gas, dt, dcrank, rng) == Fate::Vanish {
+        if leftover_fades(stroke, gas.kind(), dt, rng)
+            || S::advance(chamber, gas, dt, dcrank, rng) == Fate::Vanish
+        {
             gone.push(e);
             continue;
         }
@@ -127,7 +142,11 @@ mod tests {
         assert_eq!(retag(Stroke::Exhaust, GasKind::Burning), GasKind::Spent);
         for stroke in [Stroke::Intake, Stroke::Compression] {
             for kind in [GasKind::Fresh, GasKind::Burning, GasKind::Spent] {
-                assert_eq!(retag(stroke, kind), kind, "{stroke:?} must not change {kind:?}");
+                assert_eq!(
+                    retag(stroke, kind),
+                    kind,
+                    "{stroke:?} must not change {kind:?}"
+                );
             }
         }
         assert_eq!(retag(Stroke::Power, GasKind::Spent), GasKind::Spent);
@@ -138,11 +157,26 @@ mod tests {
     fn only_leftovers_fade_and_only_during_the_intake() {
         let mut rng = Rng::new(7);
         for _ in 0..200 {
-            assert!(!leftover_fades(Stroke::Intake, GasKind::Fresh, 1.0, &mut rng));
-            assert!(!leftover_fades(Stroke::Power, GasKind::Spent, 1.0, &mut rng));
+            assert!(!leftover_fades(
+                Stroke::Intake,
+                GasKind::Fresh,
+                1.0,
+                &mut rng
+            ));
+            assert!(!leftover_fades(
+                Stroke::Power,
+                GasKind::Spent,
+                1.0,
+                &mut rng
+            ));
         }
         // com dt grande o sorteio sempre passa
-        assert!(leftover_fades(Stroke::Intake, GasKind::Spent, 1.0, &mut rng));
+        assert!(leftover_fades(
+            Stroke::Intake,
+            GasKind::Spent,
+            1.0,
+            &mut rng
+        ));
     }
 
     #[test]

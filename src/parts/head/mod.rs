@@ -10,4 +10,4 @@ mod valvetrain;
 
 pub use direct_2v::Direct2ValveHead;
 pub use head_part::HeadPart;
-pub use valvetrain::{spawn_camshaft, ValveTiming, Valvetrain};
+pub use valvetrain::{ValveTiming, Valvetrain, spawn_camshaft};

@@ -31,8 +31,17 @@ impl Station for CylindersStation {
         let pins = ctx.pins()?.to_vec();
         let mut cylinders = Vec::with_capacity(ctx.slots.len());
         for (i, slot) in ctx.slots.iter().enumerate() {
-            let spec = self.geometry.cylinder(slot.angle_deg).with_z_offset(slot.z_offset);
-            cylinders.push(spec.spawn(ctx.world, ctx.origin, pins[i], ctx.cycle, ctx.plan.cycle_offsets_deg[i]));
+            let spec = self
+                .geometry
+                .cylinder(slot.angle_deg)
+                .with_z_offset(slot.z_offset);
+            cylinders.push(spec.spawn(
+                ctx.world,
+                ctx.origin,
+                pins[i],
+                ctx.cycle,
+                ctx.plan.cycle_offsets_deg[i],
+            ));
         }
         ctx.cylinders = cylinders;
         Ok(())

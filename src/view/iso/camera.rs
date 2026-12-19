@@ -20,7 +20,12 @@ struct Fit {
 
 impl OrbitCamera {
     pub fn new() -> Self {
-        Self { yaw: DEFAULT_YAW.to_radians(), pitch: DEFAULT_PITCH.to_radians(), zoom: 1.0, fit: None }
+        Self {
+            yaw: DEFAULT_YAW.to_radians(),
+            pitch: DEFAULT_PITCH.to_radians(),
+            zoom: 1.0,
+            fit: None,
+        }
     }
 
     /// Recalcula o enquadramento no próximo quadro (chame ao trocar de motor).
@@ -30,7 +35,10 @@ impl OrbitCamera {
 
     /// Volta ao ângulo e ao zoom iniciais.
     pub fn reset(&mut self) {
-        *self = Self { fit: self.fit.take(), ..Self::new() };
+        *self = Self {
+            fit: self.fit.take(),
+            ..Self::new()
+        };
     }
 
     /// Gira a partir do movimento do mouse, em pixels.
@@ -49,7 +57,10 @@ impl OrbitCamera {
         if self.fit.is_some() {
             return;
         }
-        let (mut lo, mut hi) = (Vector3::new(f32::MAX, f32::MAX, f32::MAX), Vector3::new(f32::MIN, f32::MIN, f32::MIN));
+        let (mut lo, mut hi) = (
+            Vector3::new(f32::MAX, f32::MAX, f32::MAX),
+            Vector3::new(f32::MIN, f32::MIN, f32::MIN),
+        );
         for p in points {
             lo = Vector3::new(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
             hi = Vector3::new(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
@@ -57,13 +68,21 @@ impl OrbitCamera {
         if lo.x > hi.x {
             return;
         }
-        self.fit = Some(Fit { center: (lo + hi) * 0.5, radius: ((hi - lo) * 0.5).length().max(1.0) });
+        self.fit = Some(Fit {
+            center: (lo + hi) * 0.5,
+            radius: ((hi - lo) * 0.5).length().max(1.0),
+        });
     }
 
     /// A câmera do raylib. `origin` é o ponto da janela onde o centro do motor deve ficar.
     pub fn camera(&self, win_w: f32, win_h: f32, origin: Vector2, fit_px: f32) -> Camera3D {
         let Some(fit) = &self.fit else {
-            return Camera3D::orthographic(Vector3::new(0.0, 0.0, 100.0), Vector3::zero(), Vector3::new(0.0, 1.0, 0.0), 100.0);
+            return Camera3D::orthographic(
+                Vector3::new(0.0, 0.0, 100.0),
+                Vector3::zero(),
+                Vector3::new(0.0, 1.0, 0.0),
+                100.0,
+            );
         };
         let (sy, cy) = self.yaw.sin_cos();
         let (sp, cp) = self.pitch.sin_cos();
@@ -73,8 +92,14 @@ impl OrbitCamera {
         // pixels da janela por unidade do mundo
         let scale = fit_px * 0.46 / fit.radius * self.zoom;
         // o motor fica em `origin`, não no centro da janela
-        let shift = right * (-(origin.x - win_w / 2.0) / scale) + up * ((origin.y - win_h / 2.0) / scale);
+        let shift =
+            right * (-(origin.x - win_w / 2.0) / scale) + up * ((origin.y - win_h / 2.0) / scale);
         let target = fit.center + shift;
-        Camera3D::orthographic(target + dir * (fit.radius * 3.0 + 200.0), target, Vector3::new(0.0, 1.0, 0.0), win_h / scale)
+        Camera3D::orthographic(
+            target + dir * (fit.radius * 3.0 + 200.0),
+            target,
+            Vector3::new(0.0, 1.0, 0.0),
+            win_h / scale,
+        )
     }
 }

@@ -7,12 +7,10 @@
 //! dividido onde a ordem exige (ver `firing_spec`). As fontes dizem que os W reais fazem isso, mas
 //! não dão os ângulos.
 
-
 mod builder;
 mod design;
 #[cfg(test)]
 mod tests;
-
 
 pub use builder::w_engine;
 pub use design::WEngine;

@@ -14,7 +14,11 @@ pub fn wrap_pi(a: f64) -> f64 {
 /// Perfil do lóbulo: 0 fora dele, 1 no pico.
 pub fn bump(psi: f64, half_width: f64) -> f64 {
     let p = wrap_pi(psi);
-    if p.abs() >= half_width { 0.0 } else { 0.5 * (1.0 + (PI * p / half_width).cos()) }
+    if p.abs() >= half_width {
+        0.0
+    } else {
+        0.5 * (1.0 + (PI * p / half_width).cos())
+    }
 }
 
 pub fn step(world: &mut World, dt: f32) {
@@ -34,18 +38,23 @@ fn spin(world: &mut World, dt: f32) {
         r.angle += (s.rpm / 60.0 * std::f32::consts::TAU * dt) as f64;
     }
     for sc in world.query_mut::<&mut Supercharger>() {
-        sc.angle = (sc.angle + sc.speed_rpm / 60.0 * std::f32::consts::TAU * dt) % std::f32::consts::TAU;
+        sc.angle =
+            (sc.angle + sc.speed_rpm / 60.0 * std::f32::consts::TAU * dt) % std::f32::consts::TAU;
     }
     for t in world.query_mut::<&mut Turbocharger>() {
-        t.angle = (t.angle + t.speed_rpm / 60.0 * std::f32::consts::TAU * dt) % std::f32::consts::TAU;
+        t.angle =
+            (t.angle + t.speed_rpm / 60.0 * std::f32::consts::TAU * dt) % std::f32::consts::TAU;
     }
 }
 
 // Nota: resolve um nível de engrenagem (fonte -> seguidor). Para correntes de engrenagens
 // (seguidor de seguidor), basta ordenar por profundidade aqui.
 fn gears(world: &mut World) {
-    let gs: Vec<(Entity, Entity, f64, f64)> =
-        world.query::<(Entity, &Geared)>().iter().map(|(e, g)| (e, g.source, g.ratio, g.offset)).collect();
+    let gs: Vec<(Entity, Entity, f64, f64)> = world
+        .query::<(Entity, &Geared)>()
+        .iter()
+        .map(|(e, g)| (e, g.source, g.ratio, g.offset))
+        .collect();
     for (e, src, ratio, offset) in gs {
         let a = world.get::<&Rotor>(src).map(|r| r.angle).unwrap_or(0.0);
         if let Ok(mut r) = world.get::<&mut Rotor>(e) {
@@ -55,8 +64,11 @@ fn gears(world: &mut World) {
 }
 
 fn crank_pins(world: &mut World) {
-    let pins: Vec<(Entity, Entity, f32, f64)> =
-        world.query::<(Entity, &CrankPin)>().iter().map(|(e, p)| (e, p.shaft, p.radius, p.phase)).collect();
+    let pins: Vec<(Entity, Entity, f32, f64)> = world
+        .query::<(Entity, &CrankPin)>()
+        .iter()
+        .map(|(e, p)| (e, p.shaft, p.radius, p.phase))
+        .collect();
     for (e, shaft, radius, phase) in pins {
         let (Ok(rot), Ok(pos)) = (world.get::<&Rotor>(shaft), world.get::<&Position>(shaft)) else {
             continue;
@@ -76,12 +88,22 @@ fn pistons(world: &mut World) {
     let rods: Vec<ConRod> = world
         .query::<&ConRod>()
         .iter()
-        .map(|r| ConRod { piston: r.piston, pin: r.pin, length: r.length })
+        .map(|r| ConRod {
+            piston: r.piston,
+            pin: r.pin,
+            length: r.length,
+        })
         .collect();
     for rod in rods {
-        let Ok(pin) = world.get::<&CrankPin>(rod.pin).map(|p| p.pos) else { continue };
-        let Ok(cyl) = world.get::<&Piston>(rod.piston).map(|p| p.cylinder) else { continue };
-        let Ok(f) = world.get::<&Frame>(cyl).map(|f| *f) else { continue };
+        let Ok(pin) = world.get::<&CrankPin>(rod.pin).map(|p| p.pos) else {
+            continue;
+        };
+        let Ok(cyl) = world.get::<&Piston>(rod.piston).map(|p| p.cylinder) else {
+            continue;
+        };
+        let Ok(f) = world.get::<&Frame>(cyl).map(|f| *f) else {
+            continue;
+        };
         let rel = pin - f.origin;
         let along = rel.x * f.u.x + rel.y * f.u.y;
         let across = rel.x * f.perp.x + rel.y * f.perp.y;
@@ -100,10 +122,20 @@ fn cycle(world: &mut World) {
     let cyls: Vec<(Entity, Entity, f64, f64, f64)> = world
         .query::<(Entity, &Cylinder, &Frame)>()
         .iter()
-        .map(|(e, c, f)| (e, c.pin, f.axis_angle(), c.cycle.period(), c.cycle_offset as f64))
+        .map(|(e, c, f)| {
+            (
+                e,
+                c.pin,
+                f.axis_angle(),
+                c.cycle.period(),
+                c.cycle_offset as f64,
+            )
+        })
         .collect();
     for (e, pin, axis, period, offset) in cyls {
-        let Ok(pin_angle) = world.get::<&CrankPin>(pin).map(|p| p.angle) else { continue };
+        let Ok(pin_angle) = world.get::<&CrankPin>(pin).map(|p| p.angle) else {
+            continue;
+        };
         if let Ok(mut c) = world.get::<&mut Cylinder>(e) {
             c.phase = (pin_angle - axis + offset).rem_euclid(period) as f32;
         }
@@ -111,10 +143,15 @@ fn cycle(world: &mut World) {
 }
 
 fn cam_lobes(world: &mut World) {
-    let lobes: Vec<(Entity, Entity, f64)> =
-        world.query::<(Entity, &CamLobe)>().iter().map(|(e, l)| (e, l.camshaft, l.tip_at)).collect();
+    let lobes: Vec<(Entity, Entity, f64)> = world
+        .query::<(Entity, &CamLobe)>()
+        .iter()
+        .map(|(e, l)| (e, l.camshaft, l.tip_at))
+        .collect();
     for (e, cam, tip_at) in lobes {
-        let Ok(angle) = world.get::<&Rotor>(cam).map(|r| r.angle) else { continue };
+        let Ok(angle) = world.get::<&Rotor>(cam).map(|r| r.angle) else {
+            continue;
+        };
         if let Ok(mut l) = world.get::<&mut CamLobe>(e) {
             let delta = wrap_pi(angle - tip_at);
             l.delta = delta as f32;
@@ -124,9 +161,15 @@ fn cam_lobes(world: &mut World) {
 }
 
 fn valves(world: &mut World) {
-    let vs: Vec<(Entity, Entity)> = world.query::<(Entity, &Valve)>().iter().map(|(e, v)| (e, v.lobe)).collect();
+    let vs: Vec<(Entity, Entity)> = world
+        .query::<(Entity, &Valve)>()
+        .iter()
+        .map(|(e, v)| (e, v.lobe))
+        .collect();
     for (e, lobe) in vs {
-        let Ok(lift) = world.get::<&CamLobe>(lobe).map(|l| l.lift) else { continue };
+        let Ok(lift) = world.get::<&CamLobe>(lobe).map(|l| l.lift) else {
+            continue;
+        };
         if let Ok(mut v) = world.get::<&mut Valve>(e) {
             v.lift = lift;
         }

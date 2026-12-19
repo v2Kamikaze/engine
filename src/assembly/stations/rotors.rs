@@ -37,7 +37,11 @@ impl Station for RotorsStation {
         let mut rotors = Vec::with_capacity(count);
         for r in 0..count {
             // a fase da excêntrica é a do plano de ignição dos cilindros deste rotor
-            let first = ctx.slots.iter().position(|s| s.pin == r).ok_or_else(|| BuildError::InvalidParam(format!("rotor {r} has no chamber")))?;
+            let first = ctx
+                .slots
+                .iter()
+                .position(|s| s.pin == r)
+                .ok_or_else(|| BuildError::InvalidParam(format!("rotor {r} has no chamber")))?;
             let z = (r as f32 - (count as f32 - 1.0) / 2.0) * self.spacing;
             rotors.push(ctx.world.spawn((WankelRotor {
                 shaft,
@@ -51,7 +55,12 @@ impl Station for RotorsStation {
         // duas velas por rotor, nos ângulos da carcaça
         for &rotor in &rotors {
             for deg in self.shape.ports.plug_degs {
-                ctx.world.spawn((RotorPlug { rotor, deg, glow: 0.0, last_phases: [None; 3] },));
+                ctx.world.spawn((RotorPlug {
+                    rotor,
+                    deg,
+                    glow: 0.0,
+                    last_phases: [None; 3],
+                },));
             }
         }
         for (i, slot) in ctx.slots.iter().enumerate() {

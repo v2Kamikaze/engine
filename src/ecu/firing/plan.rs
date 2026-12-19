@@ -26,10 +26,20 @@ pub struct FiringPlan {
 
 impl FiringPlan {
     /// Deriva ordem, intervalos e divisão de moente a partir das fases e voltas de cada cilindro.
-    pub(super) fn derive(g: &FiringGeometry, phases: Vec<f64>, turns: Vec<usize>, basis: Basis) -> FiringPlan {
+    pub(super) fn derive(
+        g: &FiringGeometry,
+        phases: Vec<f64>,
+        turns: Vec<usize>,
+        basis: Basis,
+    ) -> FiringPlan {
         let n = phases.len();
         let period = g.period_deg;
-        let fires: Vec<f64> = (0..n).map(|i| (g.axes_deg[i] - phases[i] + g.fire_phase_deg - 360.0 * turns[i] as f64).rem_euclid(period)).collect();
+        let fires: Vec<f64> = (0..n)
+            .map(|i| {
+                (g.axes_deg[i] - phases[i] + g.fire_phase_deg - 360.0 * turns[i] as f64)
+                    .rem_euclid(period)
+            })
+            .collect();
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by(|&a, &b| fires[a].total_cmp(&fires[b]));
         // a lista começa pelo cilindro 1
@@ -65,24 +75,42 @@ impl FiringPlan {
 
     /// Ordem de ignição, ex.: `1-3-4-2`.
     pub fn order_text(&self) -> String {
-        self.order.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join("-")
+        self.order
+            .iter()
+            .map(|i| (i + 1).to_string())
+            .collect::<Vec<_>>()
+            .join("-")
     }
 
     /// Ritmo dos disparos, ex.: `even, 180 deg between firings` ou `uneven: 270/450 deg`.
     pub fn rhythm_text(&self) -> String {
         if self.even {
-            format!("even, {} deg between firings", self.intervals_deg.first().map_or(0.0, |v| v.round()))
+            format!(
+                "even, {} deg between firings",
+                self.intervals_deg.first().map_or(0.0, |v| v.round())
+            )
         } else {
-            let mut uniq: Vec<i32> = self.intervals_deg.iter().map(|v| v.round() as i32).collect();
+            let mut uniq: Vec<i32> = self
+                .intervals_deg
+                .iter()
+                .map(|v| v.round() as i32)
+                .collect();
             uniq.sort_unstable();
             uniq.dedup();
-            format!("uneven: {} deg", uniq.iter().map(|v| v.to_string()).collect::<Vec<_>>().join("/"))
+            format!(
+                "uneven: {} deg",
+                uniq.iter()
+                    .map(|v| v.to_string())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            )
         }
     }
 
     /// Tamanho da divisão do moente, quando houve.
     pub fn split_text(&self) -> Option<String> {
-        self.split.then(|| format!("split crankpin up to {} deg", self.max_split_deg.round()))
+        self.split
+            .then(|| format!("split crankpin up to {} deg", self.max_split_deg.round()))
     }
 
     /// De onde vem a ignição, para a interface.
@@ -111,6 +139,10 @@ pub fn assert_one_at_a_time(plan: &FiringPlan) {
     let mut f = plan.fire_deg.clone();
     f.sort_by(|a, b| a.total_cmp(b));
     for w in f.windows(2) {
-        assert!(w[1] - w[0] > 1e-6, "dois cilindros disparam juntos: {:?}", plan.fire_deg);
+        assert!(
+            w[1] - w[0] > 1e-6,
+            "dois cilindros disparam juntos: {:?}",
+            plan.fire_deg
+        );
     }
 }

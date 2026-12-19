@@ -3,7 +3,13 @@ use crate::ecu::Cycle;
 use hecs::Entity;
 
 fn chamber(phase_deg: f32) -> Chamber {
-    Chamber { rotor: Entity::DANGLING, face: 0, cycle: Cycle::Rotary, cycle_offset: 0.0, phase: phase_deg.to_radians() }
+    Chamber {
+        rotor: Entity::DANGLING,
+        face: 0,
+        cycle: Cycle::Rotary,
+        cycle_offset: 0.0,
+        phase: phase_deg.to_radians(),
+    }
 }
 
 /// A fase 0 é o estreitamento de baixo (-90°) e a câmara anda 1° na carcaça a cada 3° de eixo.
@@ -43,17 +49,33 @@ fn port_angles_wrap_around_the_housing() {
 fn the_13b_ports_open_during_their_own_strokes() {
     use crate::{data::RotorData, ecu::Stroke};
     let ports = RotorData::mazda_13b().unwrap().shape.ports;
-    let phases = |stroke: Stroke| (0..1080).map(|p| p as f32 + 0.5).filter(move |&p| Cycle::Rotary.stroke(p.to_radians()) == stroke);
+    let phases = |stroke: Stroke| {
+        (0..1080)
+            .map(|p| p as f32 + 0.5)
+            .filter(move |&p| Cycle::Rotary.stroke(p.to_radians()) == stroke)
+    };
     for p in phases(Stroke::Intake) {
-        assert!(chamber(p).port_position(ports.intake_deg).is_some(), "intake port closed at phase {p} of the intake");
+        assert!(
+            chamber(p).port_position(ports.intake_deg).is_some(),
+            "intake port closed at phase {p} of the intake"
+        );
     }
     for p in phases(Stroke::Exhaust) {
-        assert!(chamber(p).port_position(ports.exhaust_deg).is_some(), "exhaust port closed at phase {p} of the exhaust");
+        assert!(
+            chamber(p).port_position(ports.exhaust_deg).is_some(),
+            "exhaust port closed at phase {p} of the exhaust"
+        );
     }
     for p in phases(Stroke::Power) {
-        assert!(chamber(p).port_position(ports.intake_deg).is_none(), "intake port open at phase {p} of the power stroke");
+        assert!(
+            chamber(p).port_position(ports.intake_deg).is_none(),
+            "intake port open at phase {p} of the power stroke"
+        );
     }
     for p in phases(Stroke::Compression) {
-        assert!(chamber(p).port_position(ports.exhaust_deg).is_none(), "exhaust port open at phase {p} of the compression");
+        assert!(
+            chamber(p).port_position(ports.exhaust_deg).is_none(),
+            "exhaust port open at phase {p} of the compression"
+        );
     }
 }
