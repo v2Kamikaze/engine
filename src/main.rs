@@ -19,7 +19,7 @@ const WIN_H: i32 = 760;
 fn main() {
     let (mut rl, thread) = raylib::init()
         .size(WIN_W, WIN_H)
-        .title("Engine - simulador de motores (ECS)")
+        .title("Engine")
         .resizable()
         .build();
     rl.set_window_min_size(ui::MIN_WINDOW.0, ui::MIN_WINDOW.1);
