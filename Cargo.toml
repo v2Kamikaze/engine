@@ -2,6 +2,9 @@
 name = "engine"
 version = "0.1.0"
 edition = "2024"
+description = "3D internal combustion engine simulator (raylib + hecs ECS)"
+repository = "https://github.com/v2Kamikaze/engine"
+publish = false
 
 [dependencies]
 hecs = "0.11.4"
@@ -12,3 +15,6 @@ toml = "1.2.3"
 # Dependências otimizadas (inclui o raylib, em C): sem isso o `cargo run` fica várias vezes mais lento.
 [profile.dev.package."*"]
 opt-level = 2
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
